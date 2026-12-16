@@ -3,8 +3,8 @@
 # Para parar: Ctrl+C nesta janela, ou em outra: python -m radar vigiar --parar
 # -Contas conta2,conta3 limita às contas dadas (sem ela: todas as logadas, e as novas entram sozinhas).
 # -Volta faz uma volta só: passa uma vez por todas as páginas e termina (-Horas vira o limite). É o que o agendar.ps1
-# roda duas vezes por dia.
-param([double]$Horas = 24, [string]$Contas = '', [switch]$Volta)
+# roda duas vezes por dia. No fim da volta, publica o site no GitHub Pages (publicar-site.ps1); -SemSite pula isso.
+param([double]$Horas = 24, [string]$Contas = '', [switch]$Volta, [switch]$SemSite)
 
 Set-Location $PSScriptRoot
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -34,4 +34,16 @@ if ($Contas) { $extra += @('--contas', $Contas) }
 if ($Volta) { $extra += '--volta' }
 & (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m radar vigiar --horas $Horas @extra 2>&1 | ForEach-Object {
     Registrar "$_"
+}
+
+# As menções novas que citam a Energisa ganham a nota do CENA (cena.py; DeepSeek, centavos) e a planilha
+# data/export/cena.xlsx é refeita.
+if ($Volta) {
+    & (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m radar cena 2>&1 | ForEach-Object { Registrar "$_" }
+}
+
+# O site sai com o que a volta recolheu. O publicar-site.ps1 só faz o push se o site sair inteiro.
+if ($Volta -and -not $SemSite) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'publicar-site.ps1') 2>&1 |
+        ForEach-Object { Registrar "$_" }
 }

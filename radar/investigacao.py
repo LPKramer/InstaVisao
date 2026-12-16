@@ -10,7 +10,10 @@ Cada autor que a busca não sabe situar fica na fila e a DeepSeek o investiga, e
 
 A conta é do TO com uf "TO", confiança de CONFIANCA_TO ou mais e, quando a DeepSeek diz a cidade, um município do TO
 pelo IBGE (`conferir`). O veredito vale por VALIDADE, e a localização fica guardada mesmo quando é de fora (tabela
-`investigacoes`). Depois, os posts pendentes do autor seguem para a análise das menções ou são descartados.
+`investigacoes`). Depois, os posts pendentes do autor seguem para a análise das menções ou são descartados
+(`destino`). Quando a investigação não sabe onde a conta fica (confiança abaixo de CONFIANCA_TO) e o termo da busca
+cita o Tocantins ou uma cidade do TO ("sem energia palmas"), o post vai para a análise mesmo assim (pelo_termo): a IA
+das menções recebe o termo e descarta o boato nacional e o fato de outro estado.
 
 Vale para as três redes (`rede`). No X, a bio e o local escrito no perfil vêm junto do post e já entram na etapa 1.
 No Threads, o @ é o mesmo do Instagram: o veredito de lá vale aqui (`herdar`), sem leitura nem IA.
@@ -23,7 +26,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache, partial
 
-from . import classificacao_deepseek as ds, config, db, fofoca, municipios as mun, perfis
+from . import busca_posts, classificacao_deepseek as ds, config, db, fofoca, municipios as mun, perfis
 from .classificacao import ClassificacaoFalhou
 
 REDE = "instagram"
@@ -174,8 +177,19 @@ def conferir(veredito: dict, municipios) -> tuple[dict, bool, int | None]:
     return veredito, do_to, ibge if do_to else None
 
 
+def destino(do_to: bool, confianca: float, termo: str, municipios) -> str:
+    """Para onde vai um post pendente do autor: do_to; pelo_termo, quando a investigação não soube onde a conta fica e
+    o termo da busca cita o Tocantins ou uma cidade do TO; ou descartado (conta situada fora, ou termo sem cidade)."""
+    if do_to:
+        return "do_to"
+    if confianca < CONFIANCA_TO and busca_posts.cita_o_tocantins(termo, municipios):
+        return "pelo_termo"
+    return "descartado"
+
+
 def gravar(con, username: str, veredito: dict, etapa: int, modelo: str, municipios, rede: str = REDE) -> bool:
-    """Guarda a localização provável, conferida, e libera os posts pendentes do autor. Devolve se a conta é do TO."""
+    """Guarda a localização provável, conferida, e libera os posts pendentes do autor (`destino`). Devolve se a conta
+    é do TO."""
     veredito, do_to, ibge = conferir(veredito, municipios)
     con.execute(
         "INSERT OR REPLACE INTO investigacoes (rede, username, cidade, uf, ibge_id, do_to, confianca, evidencias, "
@@ -184,9 +198,12 @@ def gravar(con, username: str, veredito: dict, etapa: int, modelo: str, municipi
          veredito["evidencias"], etapa, modelo, db.agora()))
     if ibge:
         db.vincular_municipio(con, username, ibge, "investigacao", rede)
-    con.execute("UPDATE posts_busca SET estado = ? WHERE rede = ? AND estado = 'a_investigar' AND post_id IN "
-                "(SELECT post_id FROM posts WHERE rede = ? AND username = ?)",
-                ("do_to" if do_to else "descartado", rede, rede, username))
+    pendentes_do_autor = con.execute(
+        "SELECT post_id, termo FROM posts_busca WHERE rede = ? AND estado = 'a_investigar' AND post_id IN "
+        "(SELECT post_id FROM posts WHERE rede = ? AND username = ?)", (rede, rede, username)).fetchall()
+    con.executemany("UPDATE posts_busca SET estado = ? WHERE rede = ? AND post_id = ?",
+                    [(destino(do_to, veredito["confianca"], termo, municipios), rede, post_id)
+                     for post_id, termo in pendentes_do_autor])
     con.commit()
     return do_to
 
@@ -263,7 +280,8 @@ def investigar(con, cliente, coletor, autores: list[dict], paralelo: int = 8, av
             continue
         if perfis_lidos_hoje(con, rede=rede) >= config.INVESTIGAR_PERFIS_DIA:
             # Teto do dia: fica o da etapa 1, para o autor não voltar à fila e ser perguntado de novo a cada volta da
-            # vigilância. Na dúvida (abaixo de CONFIANCA_DECIDE), ele não chega a CONFIANCA_TO: fica de fora.
+            # vigilância. Na dúvida (abaixo de CONFIANCA_DECIDE), ele não chega a CONFIANCA_TO: a conta não é do TO, e
+            # o post só segue para a análise se o termo da busca citar o TO (`destino`).
             do_to = gravar(con, username, veredito1, 1, modelo1, municipios, rede)
             resumo["do_to" if do_to else "de_fora"] += 1
             resumo["etapa1_no_teto"] += 1

@@ -15,6 +15,7 @@ import sys
 import threading
 import unicodedata
 import webbrowser
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -41,12 +42,14 @@ TIPOS_STATIC = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=
                 ".js": "text/javascript; charset=utf-8", ".ttf": "font/ttf", ".svg": "image/svg+xml",
                 ".txt": "text/plain; charset=utf-8", ".png": "image/png"}
 TIPOS_MIDIA = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4"}
+TIPOS_AUDIO = {".m4a": "audio/mp4", ".ogg": "audio/ogg"}  # o recorte e o bloco inteiro do ao vivo
 
 # Todo post que o painel mostra passa por aqui, e só entra o que a IA ligou à Energisa (sobre_energia): o que cita a
 # empresa (cita_energisa) e o que trata do serviço de energia sem citá-la (falta de luz, poste caído, conta, obra).
-# Vem do Instagram (posts e stories) e dos sites de notícia (rede 'web', matérias achadas pelo Google Notícias).
-# O resto do que a vigilância coleta (sorteio, política, fofoca) fica no banco, fora da tela.
-SQL_POST = """
+# Vem do Instagram (posts e stories), dos sites de notícia (rede 'web', matérias achadas pelo Google Notícias) e das
+# rádios ao vivo (rede 'radio', aovivo.py). O resto do que a vigilância coleta (sorteio, política, fofoca) fica no
+# banco, fora da tela.
+SQL_POST_BASE = """
 SELECT p.rede, p.post_id, p.username, p.tipo, p.publicado_em, p.legenda, p.curtidas, p.comentarios,
        p.visualizacoes, p.url, p.capa, p.arquivo, p.local, p.medido_em, p.interacoes_estimadas,
        c.nome, c.seguidores, c.engajamento_medio, k.tipo AS tipo_conta,
@@ -56,8 +59,33 @@ FROM posts p
 JOIN mencoes x ON x.rede = p.rede AND x.post_id = p.post_id AND x.sobre_energia = 1
 LEFT JOIN contas c ON c.rede = p.rede AND c.username = p.username
 LEFT JOIN classificacoes k ON k.rede = p.rede AND k.username = p.username
-WHERE p.rede IN ('instagram', 'web')
 """
+# As redes que o painel mostra. O site público (estatico.py, dentro de `so_o_site`) tem as mesmas; do rádio ao vivo
+# ele leva a transcrição e os recortes, e o bloco inteiro de 30 minutos fica só no painel. A nota do CENA (cena.py)
+# também fica só no painel, por enquanto.
+REDES = ("instagram", "web", "radio")
+REDES_DO_SITE = REDES
+_redes = REDES
+_publico = False
+
+
+def em_redes(coluna: str = "p.rede") -> str:
+    return f"{coluna} IN ({', '.join(repr(r) for r in _redes)})"
+
+
+def sql_post() -> str:
+    return SQL_POST_BASE + f"WHERE {em_redes()}\n"
+
+
+@contextmanager
+def so_o_site():
+    """As respostas do site público: sem o CENA e, no rádio, sem o bloco inteiro (só os recortes)."""
+    global _redes, _publico
+    antes, _redes, _publico = _redes, REDES_DO_SITE, True
+    try:
+        yield
+    finally:
+        _redes, _publico = antes, False
 # As contas que publicaram algo sobre a Energisa, com quantas vezes (e quantas negativas).
 SQL_CONTAS_ENERGISA = """
 SELECT c.username, c.nome, c.seguidores, k.tipo, COUNT(*) AS mencoes,
@@ -86,6 +114,7 @@ LINHAS = {
     "recentes": ("Mais recentes", "post", {"dias": 1, "ordem": "recentes", "periodos": PERIODOS_RECENTES}, POR_LINHA),
     "negativas": ("Negativas", "mencao", {"sentimento": "negativo", "ordem": "recentes"}, POR_LINHA),
     "noticias": ("Notícias de sites", "mencao", {"rede": "web", "ordem": "recentes"}, POR_LINHA),
+    "radios": ("Nas rádios", "mencao", {"rede": "radio", "ordem": "recentes"}, POR_LINHA),
     "diretas": ("Citam a Energisa", "post", {"cita": 1, "ordem": "recentes"}, POR_LINHA),
     "indiretas": ("Sobre energia elétrica, sem citar a Energisa", "post", {"cita": 0, "ordem": "recentes"},
                   POR_LINHA),
@@ -104,6 +133,7 @@ LINHAS = {
 VER_TUDO = {"negativas": "ver/mencoes?sentimento=negativo"}  # fileira cujo "ver tudo" é outra página com filtro
 SOBREPOR = {"dias", "sentimento", "ordem"}  # filtros que a página "ver tudo" pode trocar
 SO_NA_ABA = {"recentes"}  # fileiras que não vão para a tela inicial
+SO_NO_PAINEL: set[str] = set()  # fileiras que o site público não tem
 # Setor da Energisa que teria de responder ou agir (a IA escolhe um de mencoes.SETORES para cada menção).
 NOMES_SETOR = {
     "operacao": "Operação", "manutencao": "Manutenção", "atendimento": "Atendimento", "comercial": "Comercial",
@@ -176,7 +206,7 @@ def monitoradas(con) -> list[str]:
 
 
 def _consulta(filtros: dict, lista_monitoradas: list[str] | None, agora: datetime) -> tuple[str, list]:
-    sql, args = [SQL_POST], []
+    sql, args = [sql_post()], []
     horas = float(filtros.get("horas") or 0) or float(filtros.get("dias") or 0) * 24
     if horas:
         sql.append("AND p.publicado_em >= ?")
@@ -291,7 +321,7 @@ def _noticia(con, fato_id: int, cache: dict) -> dict | None:
     if fato_id not in cache:
         from . import fatos
 
-        dados = fatos.resumo(con, fato_id)
+        dados = fatos.resumo(con, fato_id, _redes)
         cache[fato_id] = ({"id": fato_id, "posts": dados["posts"], "perfis": dados["perfis"],
                            "stories": dados["stories"], "interacoes": dados["interacoes"]}
                           if dados and dados["posts"] >= 2 else None)
@@ -348,13 +378,27 @@ def top10(con, filtros: dict, limite: int, pagina: int = 0, agora=None, tem=None
     return unicos[inicio_:inicio_ + limite], len(unicos) > inicio_ + limite
 
 
+# O destaque olha primeiro os últimos DIAS_DESTAQUE dias; só completa com os 14 se faltar notícia. Com 14 dias de uma
+# vez, uma notícia negativa grande (a morte no IFTO, em 9/11) ficava no topo duas semanas e o destaque parecia parado.
+DIAS_DESTAQUE = (3, 14)
+
+
 def destaques(con, agora=None, tem=None, n: int = 5) -> list[dict]:
-    """Os itens do destaque no topo: as menções dos últimos 14 dias (negativas e de mais interação primeiro), uma por
-    notícia; sem elas, as últimas menções."""
+    """Os itens do destaque no topo, uma por notícia: as menções dos últimos 3 dias (negativas e de mais interação
+    primeiro), completadas com as de até 14 dias; sem nenhuma, as últimas menções."""
     agora = agora or _agora()
-    itens, _ = posts(con, {"dias": 14, "ordem": "interacoes"}, 50, agora=agora, tem=tem)
-    itens = por_noticia(con, itens)
-    itens.sort(key=lambda p: p["mencao"]["sentimento"] != "negativo")  # estável: a soma das interações segue valendo
+    itens, vistas = [], set()
+    for dias in DIAS_DESTAQUE:
+        janela, _ = posts(con, {"dias": dias, "ordem": "interacoes"}, 50, agora=agora, tem=tem)
+        janela = por_noticia(con, janela)
+        janela.sort(key=lambda p: p["mencao"]["sentimento"] != "negativo")  # estável: a soma das interações vale
+        for p in janela:
+            chave = (p.get("noticia") or {}).get("id") or p["id"]
+            if chave not in vistas and len(itens) < n:
+                vistas.add(chave)
+                itens.append(p)
+        if len(itens) >= n:
+            break
     if not itens:
         itens, _ = posts(con, {"ordem": "recentes"}, n, agora=agora, tem=tem)
     itens = itens[:n]
@@ -368,8 +412,8 @@ def _cidades(con, n: int = CIDADES) -> list[tuple[int, str]]:
     """Os municípios com mais menções à Energisa (o município do fato, apontado pela IA)."""
     return [(l[0], l[1]) for l in con.execute(
         "SELECT m.ibge_id, m.nome FROM mencao_municipio mm JOIN mencoes x ON x.rede = mm.rede "
-        "AND x.post_id = mm.post_id AND x.sobre_energia = 1 JOIN municipios m ON m.ibge_id = mm.ibge_id "
-        "GROUP BY m.ibge_id ORDER BY COUNT(*) DESC, m.populacao DESC LIMIT ?", (n,))]
+        f"AND x.post_id = mm.post_id AND x.sobre_energia = 1 AND {em_redes('x.rede')} JOIN municipios m "
+        "ON m.ibge_id = mm.ibge_id GROUP BY m.ibge_id ORDER BY COUNT(*) DESC, m.populacao DESC LIMIT ?", (n,))]
 
 
 def definicao(con, linha_id: str) -> tuple[str, str, dict] | None:
@@ -489,7 +533,7 @@ def _mesma_noticia(con, rede: str, post_id: str) -> dict | None:
     from . import fatos
 
     try:
-        return fatos.ficha(con, rede, post_id)
+        return fatos.ficha(con, rede, post_id, _redes)
     except sqlite3.OperationalError:
         return None
 
@@ -531,6 +575,16 @@ def _arquivo_midia(arquivo: str | None) -> Path | None:
     return caminho if caminho.suffix.lower() in TIPOS_MIDIA and caminho.exists() else None
 
 
+def _dentro(arquivo: str, pasta: Path) -> Path | None:
+    """O arquivo, só se estiver dentro da pasta."""
+    caminho = Path(arquivo)
+    try:
+        caminho.resolve().relative_to(pasta.resolve())
+    except ValueError:
+        return None
+    return caminho
+
+
 def _resumo_conta(con, username: str, rede: str = "instagram") -> dict:
     """A conta (ou o site de notícia, na rede 'web') que publicou o post."""
     linha = con.execute(
@@ -555,8 +609,37 @@ def _municipios_da_conta(con, username: str) -> list[str]:
         "WHERE cm.rede = 'instagram' AND cm.username = ? ORDER BY m.populacao DESC", (username,))]
 
 
+RE_ID_RADIO = re.compile(r"[a-z0-9_]+_\d{8}_\d{4}")  # o bloco do ao vivo: <rádio>_<AAAAMMDD>_<HHMM> (aovivo.py)
+
+
+def _no_ar(con, post_id: str) -> dict:
+    """Os recortes da fala sobre energia de um bloco do ao vivo (transcricao.gravar_clipes), com o texto de cada um,
+    e o bloco inteiro enquanto ele estiver no disco (aovivo.limpar). O site público leva só os recortes."""
+    from . import aovivo
+
+    try:
+        linhas = con.execute("SELECT n, texto, arquivo FROM clipes WHERE rede = 'radio' AND post_id = ? ORDER BY n",
+                             (post_id,)).fetchall()
+    except sqlite3.OperationalError:  # banco de antes da tabela
+        linhas = []
+    clipes = [{"url": f"clipe/{post_id}/{l['n']}", "texto": l["texto"]} for l in linhas if Path(l["arquivo"]).exists()]
+    bloco = not _publico and aovivo.arquivo_do_bloco(post_id).exists()
+    return {"clipes": clipes, "bloco": f"bloco/{post_id}" if bloco else None}
+
+
+def _cena(con, rede: str, post_id: str) -> dict | None:
+    """A nota do CENA da menção (cena.py), se já avaliada. O banco aberto só para leitura pode ser de antes da
+    tabela."""
+    from . import cena
+
+    try:
+        return cena.ficha(con, rede, post_id)
+    except sqlite3.OperationalError:
+        return None
+
+
 def post(con, post_id: str, agora=None) -> dict | None:
-    linha_post = con.execute(SQL_POST + " AND p.post_id = ?", (post_id,)).fetchone()  # só se for da Energisa
+    linha_post = con.execute(sql_post() + " AND p.post_id = ?", (post_id,)).fetchone()  # só se for da Energisa
     if not linha_post:
         return None
     arquivo = capas.arquivo_post(post_id)
@@ -591,6 +674,10 @@ def post(con, post_id: str, agora=None) -> dict | None:
     item["midia"] = ({"tipo": "video" if midia.suffix.lower() == ".mp4" else "imagem", "url": f"/midia/{post_id}"}
                      if midia else None)
     item["contaInfo"] = _resumo_conta(con, linha_post["username"], linha_post["rede"])
+    if linha_post["rede"] == "radio" and RE_ID_RADIO.fullmatch(post_id):
+        item.update(_no_ar(con, post_id))
+    if not _publico:
+        item["cena"] = _cena(con, linha_post["rede"], post_id)
     mais, _ = posts(con, {"conta": linha_post["username"], "ordem": "recentes"}, 13, agora=agora)
     item["maisDaConta"] = [p for p in mais if p["id"] != post_id][:12]
     return item
@@ -843,8 +930,8 @@ def municipio(con, ibge_id: int, agora=None) -> dict | None:
     return {"id": linha_m["ibge_id"], "nome": linha_m["nome"], "populacao": linha_m["populacao"],
             "d": geo["paths"].get(linha_m["ibge_id"], ""), "contas": len(contas_m),
             "mencoes": con.execute("SELECT COUNT(*) FROM mencao_municipio mm JOIN mencoes x ON x.rede = mm.rede "
-                                   "AND x.post_id = mm.post_id AND x.sobre_energia = 1 WHERE mm.ibge_id = ?",
-                                   (ibge_id,)).fetchone()[0],
+                                   "AND x.post_id = mm.post_id AND x.sobre_energia = 1 WHERE mm.ibge_id = ? "
+                                   f"AND {em_redes('x.rede')}", (ibge_id,)).fetchone()[0],
             "linhas": linhas}
 
 
@@ -887,7 +974,7 @@ def busca(con, termo: str, agora=None) -> dict:
         SQL_CONTAS_TODAS + " AND (c.username LIKE ? ESCAPE '\\' OR norm(c.nome) LIKE ? ESCAPE '\\') "
         f"ORDER BY {ORDENS_CONTAS['mencoes']} LIMIT 24", (json.dumps(monitoradas(con)), padrao, padrao))]
     tem = capas.existentes("posts")
-    linhas = con.execute(SQL_POST + " AND (norm(p.legenda) LIKE ? ESCAPE '\\' OR norm(x.resumo) LIKE ? ESCAPE '\\') "
+    linhas = con.execute(sql_post() + " AND (norm(p.legenda) LIKE ? ESCAPE '\\' OR norm(x.resumo) LIKE ? ESCAPE '\\') "
                          "ORDER BY p.publicado_em DESC LIMIT 96", (padrao, padrao)).fetchall()
     return {"q": termo, "contas": contas_achadas, "posts": anotar_noticias(con, [_item(l, tem) for l in linhas])}
 
@@ -899,10 +986,10 @@ def status(con, apos: int | None = None, agora=None) -> dict:
     desde = _iso(agora - timedelta(hours=24))
     contagem = con.execute(
         "SELECT SUM(COALESCE(p.tipo, '') != 'Story'), SUM(p.tipo = 'Story') FROM posts p JOIN mencoes x "
-        "ON x.rede = p.rede AND x.post_id = p.post_id AND x.sobre_energia = 1 WHERE p.publicado_em >= ?",
-        (desde,)).fetchone()
+        f"ON x.rede = p.rede AND x.post_id = p.post_id AND x.sobre_energia = 1 WHERE p.publicado_em >= ? "
+        f"AND {em_redes()}", (desde,)).fetchone()
     # Novidade é menção nova: o post entra no banco e só vira menção quando a IA o analisa, minutos depois.
-    novos = con.execute("SELECT COUNT(*) FROM mencoes WHERE rowid > ? AND sobre_energia = 1",
+    novos = con.execute(f"SELECT COUNT(*) FROM mencoes WHERE rowid > ? AND sobre_energia = 1 AND {em_redes('rede')}",
                         (apos,)).fetchone()[0] if apos else 0
     return {
         "agora": _iso(agora), "ultimaVisita": visita,
@@ -911,7 +998,8 @@ def status(con, apos: int | None = None, agora=None) -> dict:
         "ultimoId": con.execute("SELECT MAX(rowid) FROM mencoes").fetchone()[0] or 0,
         "novos": novos,
         "posts24h": contagem[0] or 0, "stories24h": contagem[1] or 0,
-        "mencoes": con.execute("SELECT COUNT(*) FROM mencoes WHERE sobre_energia = 1").fetchone()[0],
+        "mencoes": con.execute(f"SELECT COUNT(*) FROM mencoes WHERE sobre_energia = 1 AND {em_redes('rede')}"
+                               ).fetchone()[0],
     }
 
 
@@ -1002,6 +1090,10 @@ class Painel(BaseHTTPRequestHandler):
                 self._foto(rota[6:])
             elif rota.startswith("/midia/"):
                 self._midia(rota[7:])
+            elif rota.startswith("/clipe/"):
+                self._clipe(rota[7:])
+            elif rota.startswith("/bloco/"):
+                self._bloco(rota[7:])
             else:
                 self._estatico(rota)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
@@ -1067,12 +1159,36 @@ class Painel(BaseHTTPRequestHandler):
     def _midia(self, post_id: str):
         arquivo = _arquivo_midia(self._url_de("SELECT arquivo FROM posts WHERE rede = 'instagram' AND post_id = ?",
                                               post_id)) if capas.RE_ID.match(post_id) else None
-        if arquivo is None:
+        self._arquivo(arquivo, TIPOS_MIDIA)
+
+    def _clipe(self, resto: str):
+        """O recorte n de um bloco do ao vivo (clipe/<post_id>/<n>), só de dentro de RADAR_MIDIA_DIR/clipes."""
+        post_id, _, n = resto.rpartition("/")
+        arquivo = None
+        if RE_ID_RADIO.fullmatch(post_id) and n.isdigit():
+            con = self._conexao()
+            try:
+                linha_c = con.execute("SELECT arquivo FROM clipes WHERE rede = 'radio' AND post_id = ? AND n = ?",
+                                      (post_id, int(n))).fetchone()
+            except sqlite3.OperationalError:
+                linha_c = None
+            finally:
+                con.close()
+            arquivo = _dentro(linha_c[0], config.MIDIA_DIR / "clipes") if linha_c else None
+        self._arquivo(arquivo, TIPOS_AUDIO)
+
+    def _bloco(self, post_id: str):
+        from . import aovivo
+
+        self._arquivo(aovivo.arquivo_do_bloco(post_id) if RE_ID_RADIO.fullmatch(post_id) else None, TIPOS_AUDIO)
+
+    def _arquivo(self, arquivo: Path | None, tipos: dict[str, str]):
+        if arquivo is None or arquivo.suffix.lower() not in tipos or not arquivo.is_file():
             return self._json({"erro": "não encontrado"}, 404)
         dados = arquivo.read_bytes()
-        tipo = TIPOS_MIDIA[arquivo.suffix.lower()]
+        tipo = tipos[arquivo.suffix.lower()]
         intervalo = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "") or "")
-        if intervalo and (intervalo[1] or intervalo[2]):  # o <video> pede pedaços para poder avançar
+        if intervalo and (intervalo[1] or intervalo[2]):  # o <video> e o <audio> pedem pedaços para poder avançar
             inicio_b = int(intervalo[1]) if intervalo[1] else max(0, len(dados) - int(intervalo[2]))
             fim = min(int(intervalo[2]), len(dados) - 1) if intervalo[1] and intervalo[2] else len(dados) - 1
             if inicio_b >= len(dados):

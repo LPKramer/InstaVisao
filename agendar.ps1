@@ -8,13 +8,19 @@
 #   powershell -ExecutionPolicy Bypass -File .\agendar.ps1 -Ligar                   religa
 # A tarefa roda com você logado no Windows, porque o Edge precisa da área de trabalho. Se o PC estiver desligado ou sem
 # ninguém logado na hora, a volta roda assim que possível; se a anterior ainda estiver rodando, a nova não abre.
-param([string[]]$Horarios = @('07:00', '19:00'), [double]$LimiteHoras = 6, [switch]$Estado, [switch]$Desligar,
-      [switch]$Ligar)
+# No fim de cada volta, o vigiar.ps1 publica o site; o limite da tarefa tem 2 h além do da volta para isso caber.
+# A segunda tarefa, "Radar - radio", roda o transcrever.ps1 todo dia às 05:50 (-Radio muda a hora), até 10 min antes
+# do dia seguinte: grava os jornais da manhã das rádios ao vivo (6h às 9h) e transcreve o dia todo. Ela acorda o PC
+# da suspensão; desligado, o PC perde o ao vivo do dia (o sinal não volta) e a tarefa roda quando ele ligar.
+# -SemRadio cria ou atualiza só a vigia.
+param([string[]]$Horarios = @('07:00', '19:00'), [double]$LimiteHoras = 6, [string]$Radio = '05:50',
+      [switch]$SemRadio, [switch]$Estado, [switch]$Desligar, [switch]$Ligar)
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $nome = 'Radar - vigia'
+$nomeRadio = 'Radar - radio'
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
 
 function Mostrar-Estado {
@@ -27,25 +33,54 @@ function Mostrar-Estado {
         "Última volta: $($info.LastRunTime.ToString('dd/MM HH:mm')) (código $($info.LastTaskResult))"
     }
     if ($info.NextRunTime) { "Próxima volta: $($info.NextRunTime.ToString('dd/MM HH:mm'))" }
+    $radio = Get-ScheduledTask -TaskName $nomeRadio -ErrorAction SilentlyContinue
+    if ($radio) {
+        $infoRadio = $radio | Get-ScheduledTaskInfo
+        "Agenda '$nomeRadio': $($radio.State), todo dia às $(([datetime]$radio.Triggers[0].StartBoundary).ToString('HH:mm'))" +
+            $(if ($infoRadio.NextRunTime) { "; próxima em $($infoRadio.NextRunTime.ToString('dd/MM HH:mm'))" })
+    }
 }
 
 if ($Estado) { Mostrar-Estado; exit }
 if ($Desligar) {
     Disable-ScheduledTask -TaskName $nome | Out-Null
     & $python -m radar vigiar --parar
+    if (Get-ScheduledTask -TaskName $nomeRadio -ErrorAction SilentlyContinue) {
+        Disable-ScheduledTask -TaskName $nomeRadio | Out-Null
+        Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object {
+            $_.CommandLine -match '-m radar transcrever' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    }
     'Agenda desligada. Para religar: .\agendar.ps1 -Ligar'
     exit
 }
-if ($Ligar) { Enable-ScheduledTask -TaskName $nome | Out-Null; Mostrar-Estado; exit }
+if ($Ligar) {
+    Enable-ScheduledTask -TaskName $nome | Out-Null
+    if (Get-ScheduledTask -TaskName $nomeRadio -ErrorAction SilentlyContinue) {
+        Enable-ScheduledTask -TaskName $nomeRadio | Out-Null
+    }
+    Mostrar-Estado
+    exit
+}
 
 # O caminho com espaço ("Inova IA") quebra o -File: a pasta de trabalho é a do projeto e o .ps1 vai relativo.
 $acao = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $PSScriptRoot `
     -Argument "-NoProfile -ExecutionPolicy Bypass -File vigiar.ps1 -Volta -Horas $LimiteHoras"
 $gatilhos = @($Horarios | ForEach-Object { New-ScheduledTaskTrigger -Daily -At $_ })
 $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -AllowStartIfOnBatteries `
-    -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours ($LimiteHoras + 1))
+    -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours ($LimiteHoras + 2))
 $usuario = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $nome -Action $acao -Trigger $gatilhos -Settings $ajustes -Principal $usuario `
     -Description 'Radar de Reputação: uma volta da vigia por todas as páginas monitoradas (vigiar.ps1 -Volta).' `
     -Force | Out-Null
+if (-not $SemRadio) {
+    $ate = ([datetime]::ParseExact($Radio, 'HH:mm', $null)).AddMinutes(-10).ToString('HH:mm')
+    $acaoRadio = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $PSScriptRoot `
+        -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File transcrever.ps1 -Ate $ate"
+    $ajustesRadio = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -WakeToRun `
+        -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 24)
+    Register-ScheduledTask -TaskName $nomeRadio -Action $acaoRadio -Trigger (New-ScheduledTaskTrigger -Daily -At $Radio) `
+        -Settings $ajustesRadio -Principal $usuario -Force `
+        -Description 'Radar de Reputação: grava as rádios ao vivo (6h às 9h) e transcreve as rádios (transcrever.ps1).' |
+        Out-Null
+}
 Mostrar-Estado

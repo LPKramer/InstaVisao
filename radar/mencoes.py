@@ -227,6 +227,15 @@ FORMATO_MATERIA = ("matéria de site de notícia; abaixo vem o título e, quando
 # Post de conta fora da base, achado pela busca por palavra-chave (busca_posts.py): pode ser de outro estado.
 FORMATO_BUSCA = ("post de uma conta fora da base, achado pela busca do Instagram. Se o fato não acontece no "
                  "Tocantins (a Energisa atende outros estados), responda sobre_energia = false")
+# Conta que a investigação não soube situar, achada por um termo com cidade do TO (investigacao.destino).
+FORMATO_PELO_TERMO = ('A busca era "{termo}", que cita o Tocantins ou uma cidade do TO; o post não cita, e a '
+                      "investigação não soube onde a conta fica. Use o termo só como pista: boato ou assunto "
+                      "nacional, fato de outro estado ou de outro país, sobre_energia = false")
+
+
+def _pelo_termo(post: dict) -> str:
+    return (" " + FORMATO_PELO_TERMO.format(termo=post.get("termo_busca") or "")
+            if post.get("estado_busca") == "pelo_termo" else "")
 
 # Vídeo de rádio (transcricao.py): os trechos da fala que tocam em energia, com o minuto, depois da legenda.
 FORMATO_VIDEO_TRANSCRITO = ("vídeo de rádio ou radialista; depois da legenda vêm os trechos da fala que tocam em "
@@ -269,13 +278,13 @@ def descrever(post: dict) -> str:
             f"Conta: @{post['username']} no {NOMES_REDE[post['rede']]} (localização provável: "
             f"{post.get('local_provavel') or 'não investigada'})",
             f"Data: {(post.get('publicado_em') or '')[:10]}",
-            f"Formato: {FORMATO_REDE.format(rede=NOMES_REDE[post['rede']])}",
+            f"Formato: {FORMATO_REDE.format(rede=NOMES_REDE[post['rede']])}.{_pelo_termo(post)}",
             f"Texto: {(post.get('legenda') or '')[:TAM_LEGENDA]}",
             "</post>",
         ])
     fala = post.get("transcricao")
-    formato = (FORMATO_STORY if post.get("tipo") == "Story" else FORMATO_BUSCA if post.get("da_busca")
-               else FORMATO_VIDEO_TRANSCRITO if fala else "post")
+    formato = (FORMATO_STORY if post.get("tipo") == "Story" else f"{FORMATO_BUSCA}.{_pelo_termo(post)}"
+               if post.get("da_busca") else FORMATO_VIDEO_TRANSCRITO if fala else "post")
     return "\n".join([
         "<post>",
         f"Conta: @{post['username']} ({post.get('tipo_conta') or 'tipo desconhecido'}; cobre: "

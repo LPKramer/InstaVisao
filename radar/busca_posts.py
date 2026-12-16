@@ -10,7 +10,9 @@ Cada post cai num de três destinos (`triar`):
   Energisa, ou de conta que a investigação já situou fora do TO;
 - do_to: o texto ou o local cita o Tocantins ou uma cidade do TO, ou a conta já é do TO (pela IA ou pela investigação);
 - a_investigar: o resto. A DeepSeek determina a localização provável da conta (investigacao.py) e o post segue
-  para a análise ou é descartado.
+  para a análise ou é descartado;
+- pelo_termo: a investigação não soube onde a conta fica, mas o termo da busca cita o Tocantins ou uma cidade do TO
+  ("sem energia palmas"). Vai para a análise, que recebe o termo (`mencoes.FORMATO_PELO_TERMO`).
 
 Os posts do TO entram na base de menções (tabela `posts`, com o termo e o estado em `posts_busca`); a IA analisa e a
 menção negativa vira alerta. Na vigilância, cada termo roda a cada `config.VIGIA_BUSCA_POSTS_H` horas, reservado
@@ -81,13 +83,17 @@ def contas_do_to(con, rede: str = "instagram") -> set[str]:
         "SELECT DISTINCT username FROM conta_municipio WHERE rede = ? AND fonte IN ('ia', 'investigacao')", (rede,))}
 
 
-def contas_de_fora(con, agora: datetime, rede: str = "instagram") -> set[str]:
-    """Contas que a investigação situou fora do TO, com o veredito ainda válido."""
-    from .investigacao import VALIDADE
+def contas_de_fora(con, agora: datetime, rede: str = "instagram") -> tuple[set[str], set[str]]:
+    """As contas que a investigação não pôs no TO, com o veredito ainda válido: as situadas fora (confiança de
+    CONFIANCA_TO ou mais) e as incertas, que ela não soube situar."""
+    from .investigacao import CONFIANCA_TO, VALIDADE
 
-    return {l[0] for l in con.execute(
-        "SELECT username FROM investigacoes WHERE rede = ? AND do_to = 0 AND investigada_em >= ?",
-        (rede, (agora - VALIDADE).isoformat(timespec="seconds")))}
+    fora, incertas = set(), set()
+    for username, confianca in con.execute(
+            "SELECT username, confianca FROM investigacoes WHERE rede = ? AND do_to = 0 AND investigada_em >= ?",
+            (rede, (agora - VALIDADE).isoformat(timespec="seconds"))):
+        (fora if (confianca or 0) >= CONFIANCA_TO else incertas).add(username)
+    return fora, incertas
 
 
 def cita_o_tocantins(texto: str, municipios) -> bool:
@@ -95,8 +101,10 @@ def cita_o_tocantins(texto: str, municipios) -> bool:
     return "tocantins" in mun.normalizar(texto).split() or bool(fofoca.cidades_citadas("", texto, municipios))
 
 
-def triar(item: dict, municipios, do_to: set[str], de_fora: set[str], limite: datetime) -> tuple[str, str | None]:
-    """("fora", motivo), ("do_to", None) ou ("a_investigar", None)."""
+def triar(item: dict, municipios, do_to: set[str], de_fora: set[str], limite: datetime,
+          incertas: set[str] = frozenset(), termo_do_to: bool = False) -> tuple[str, str | None]:
+    """("fora", motivo), ("do_to", None), ("pelo_termo", None) ou ("a_investigar", None). `termo_do_to`: o termo da
+    busca cita o Tocantins ou uma cidade do TO."""
     dono = item["ownerUsername"]
     if da_energisa(dono):
         return "fora", "energisa"
@@ -112,17 +120,20 @@ def triar(item: dict, municipios, do_to: set[str], de_fora: set[str], limite: da
         return "do_to", None
     if dono in de_fora:
         return "fora", "conta_de_fora"
+    if dono in incertas:
+        return ("pelo_termo", None) if termo_do_to else ("fora", "conta_incerta")
     return "a_investigar", None
 
 
 def ingerir(con, termo: str, itens: list[dict], municipios, agora: datetime, dias: int = DIAS,
             rede: str = "instagram") -> Counter:
     resumo = Counter(vistos=len(itens))
-    do_to, de_fora = contas_do_to(con, rede), contas_de_fora(con, agora, rede)
+    do_to, (de_fora, incertas) = contas_do_to(con, rede), contas_de_fora(con, agora, rede)
+    termo_do_to = cita_o_tocantins(termo, municipios)
     limite = agora - timedelta(days=dias)
     por_dono = defaultdict(list)
     for item in itens:
-        estado, motivo = triar(item, municipios, do_to, de_fora, limite)
+        estado, motivo = triar(item, municipios, do_to, de_fora, limite, incertas, termo_do_to)
         if estado == "fora":
             resumo[motivo] += 1
         else:
@@ -144,6 +155,9 @@ def ingerir(con, termo: str, itens: list[dict], municipios, agora: datetime, dia
             elif estado == "do_to":  # achado antes sem pista; agora com
                 con.execute("UPDATE posts_busca SET estado = 'do_to' WHERE rede = ? AND post_id = ? "
                             "AND estado = 'a_investigar'", (rede, post_id))
+            elif estado == "pelo_termo":  # descartado por um termo sem cidade; agora achado por um com
+                con.execute("UPDATE posts_busca SET estado = 'pelo_termo', termo = ? WHERE rede = ? AND post_id = ? "
+                            "AND estado = 'descartado'", (termo, rede, post_id))
             resumo[estado] += 1
             resumo["relevantes"] += 1
     con.commit()
@@ -215,19 +229,19 @@ SELECT p.*, k.tipo AS tipo_conta, c.seguidores, c.engajamento_medio,
          AS municipios_conta,
        (SELECT COALESCE(i.cidade || '-', '') || COALESCE(i.uf, '?') FROM investigacoes i
          WHERE i.rede = p.rede AND i.username = p.username) AS local_provavel,
-       NULL AS triagem_energia, 1 AS da_busca
+       NULL AS triagem_energia, 1 AS da_busca, b.termo AS termo_busca, b.estado AS estado_busca
 FROM posts_busca b
 JOIN posts p ON p.rede = b.rede AND p.post_id = b.post_id
 JOIN contas c ON c.rede = p.rede AND c.username = p.username
 LEFT JOIN classificacoes k ON k.rede = p.rede AND k.username = p.username
-WHERE COALESCE(b.estado, 'do_to') = 'do_to'
+WHERE COALESCE(b.estado, 'do_to') IN ('do_to', 'pelo_termo')
 """
 SQL_SEM_ANALISE = " AND NOT EXISTS (SELECT 1 FROM mencoes x WHERE x.rede = p.rede AND x.post_id = p.post_id)"
 
 
 def candidatos(con, reanalisar: bool = False) -> list[dict]:
-    """Posts da busca já situados no TO e ainda sem análise da IA (com `reanalisar`, todos). A IA recebe a regra de
-    que fato fora do TO não conta (`mencoes.FORMATO_BUSCA`)."""
+    """Posts da busca já situados no TO, ou achados por um termo com cidade do TO (pelo_termo), e ainda sem análise da
+    IA (com `reanalisar`, todos). A IA recebe a regra de que fato fora do TO não conta (`mencoes.FORMATO_BUSCA`)."""
     sql = SQL_CANDIDATOS + ("" if reanalisar else SQL_SEM_ANALISE) + " ORDER BY p.publicado_em DESC"
     return [dict(l) for l in con.execute(sql) if mencoes.menciona_energia(l["legenda"])]
 
@@ -278,5 +292,6 @@ def situacao(con, rede: str = "instagram") -> dict:
                                (rede,)).fetchall())
     return {"termos": len(TERMOS_POR_REDE[rede]), "termos_ja_buscados": feitas[0], "ultima_busca": feitas[1],
             "posts_achados": linha[0], "contas": linha[1], "do_to": estados.get("do_to", 0),
-            "a_investigar": estados.get("a_investigar", 0), "descartados": estados.get("descartado", 0),
+            "a_investigar": estados.get("a_investigar", 0), "pelo_termo": estados.get("pelo_termo", 0),
+            "descartados": estados.get("descartado", 0),
             "sobre_energia": linha[2] or 0, "negativos": linha[3] or 0}

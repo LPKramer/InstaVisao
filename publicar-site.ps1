@@ -5,7 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\publicar-site.ps1             gera, confere e publica
 #   powershell -ExecutionPolicy Bypass -File .\publicar-site.ps1 -SemPush     gera e confere, sem publicar
 # A geração leva alguns minutos sem mostrar nada: espere a mensagem final.
-param([string]$Pasta = 'C:\Users\Luiz\Downloads\RadarRep\site', [switch]$SemPush)
+param([string]$Pasta = 'E:\RadarRep\site', [switch]$SemPush)
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -20,11 +20,20 @@ function Parar([string]$motivo) {
     exit 1
 }
 
+# Uma geração por vez: duas na mesma pasta apagariam os arquivos uma da outra (a volta publica sozinha no fim).
+$gerando = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object {
+    $_.CommandLine -match '-m radar site(\s|$)' }
+if ($gerando) { Parar "já há um site sendo gerado (processo $($gerando[0].ProcessId)); espere ele terminar." }
 if (-not (Test-Path (Join-Path $Pasta '.git'))) { Parar "a pasta $Pasta não é o repositório do site." }
 $ramo = git -C $Pasta branch --show-current
 if ($ramo -ne 'gh-pages') { Parar "a pasta $Pasta está no ramo '$ramo', e o site fica no gh-pages." }
 
 $inicio = Get-Date
+# O site só leva as capas já baixadas, e quem baixa é o painel aberto ou o `radar capas`: sem isso, os posts novos saem
+# sem imagem. Grátis (direto da rede de distribuição do Instagram); se falhar, o site sai com as que já estão no PC.
+"$(Get-Date -Format 'HH:mm') Baixando as capas que faltam..."
+& $python -m radar capas
+if ($LASTEXITCODE -ne 0) { 'As capas não baixaram; o site sai com as que já estão no PC.' }
 "$(Get-Date -Format 'HH:mm') Consolidando as notícias e gerando o site em $Pasta (alguns minutos)..."
 & $python -m radar site --saida $Pasta
 if ($LASTEXITCODE -ne 0) { Parar 'a geração do site falhou (veja a mensagem acima).' }

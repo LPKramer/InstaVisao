@@ -36,6 +36,7 @@ CONSOLIDAR = timedelta(minutes=10)  # de quanto em quanto tempo agrupa as menç�
 REVISAR_DIAS = 3  # a revisão dos agrupamentos separados olha os pares com um agrupamento desses últimos dias
 OLHAR_SITES = timedelta(minutes=10)  # de quanto em quanto tempo vê se a rodada dos sites (a cada hora) venceu
 ARQUIVO_ALERTAS = config.DATA_DIR / "alertas.txt"
+URL_PAINEL = "http://127.0.0.1:8787/"  # o painel (painel.PORTA), aberto com `python -m radar painel`
 ARQUIVO_PARAR = config.NAVEGADOR_DIR / "PARAR"  # existindo, todos os trabalhadores param
 ESCALONAR = 180  # segundos entre a entrada de um trabalhador e a do seguinte
 BLOQUEIOS_PARA_PARAR = 2  # contas barradas pelo Instagram, dentro de JANELA_PARADA, que param todas
@@ -215,6 +216,11 @@ def alertar(con, posts: list[dict], aviso=print) -> int:
         origem = f"{redes.get(post['rede'], '@')}{post['username']}"
         alerta = (f"{db.agora()}  {origem}  setor: {linha['setor']}  {linha['tema']}  {linha['resumo']}  "
                   f"{post.get('url') or ''}")
+        if post["rede"] == "radio":  # o recorte para ouvir e a ficha no painel, que toca o recorte
+            clipe = con.execute("SELECT arquivo FROM clipes WHERE rede = 'radio' AND post_id = ? ORDER BY n",
+                                (post["post_id"],)).fetchone()
+            alerta = (alerta.rstrip() + (f"  recorte: {clipe[0]}" if clipe else "")
+                      + f"  painel: {URL_PAINEL}#/ver/radios?p={post['post_id']}")
         ARQUIVO_ALERTAS.parent.mkdir(parents=True, exist_ok=True)
         with ARQUIVO_ALERTAS.open("a", encoding="utf-8") as arquivo:
             arquivo.write(alerta + "\n")

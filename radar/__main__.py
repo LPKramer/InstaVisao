@@ -1218,8 +1218,181 @@ def site(saida: Path = typer.Option(Path("site"), help="Pasta do site (padrão: 
         con.close()
     feito = estatico.exportar(db.conectar_leitura(), saida)
     typer.echo(f"Site em {saida.resolve()}: {feito['mencoes']} menções, {feito['contas']} contas, "
-               f"{len(feito['com_capa'])} capas, {len(feito['com_foto'])} fotos e {len(feito['midias'])} mídias de "
-               f"stories; {feito['arquivos']} arquivos de dados ({feito['bytes'] / 1e6:.1f} MB).")
+               f"{len(feito['com_capa'])} capas, {len(feito['com_foto'])} fotos, {len(feito['midias'])} mídias de "
+               f"stories e {len(feito['audios'])} recortes de rádio; {feito['arquivos']} arquivos de dados "
+               f"({feito['bytes'] / 1e6:.1f} MB).")
+
+
+@app.command("compactar-base")
+def compactar_base(destino: Path = typer.Option(db.ARQUIVO_GZ, help="Arquivo compactado (padrão: data/radar.db.gz).")):
+    """A base inteira compactada em data/radar.db.gz, para o GitHub, que recusa arquivo acima de 100 MB. É uma cópia
+    consistente: pode rodar com a vigilância gravando. Depois: git add -A, commit e push."""
+    base, compactada = db.compactar(destino)
+    typer.echo(f"Base de {base / 1e6:.0f} MB compactada em {destino} ({compactada / 1e6:.0f} MB).")
+
+
+@app.command("descompactar-base")
+def descompactar_base(origem: Path = typer.Option(db.ARQUIVO_GZ, help="Arquivo compactado (padrão: data/radar.db.gz).")):
+    """Refaz data/radar.db a partir de data/radar.db.gz (num clone novo do repositório). Não apaga uma base que já
+    existe."""
+    try:
+        tamanho = db.descompactar(origem)
+    except FileExistsError as erro:
+        typer.echo(str(erro), err=True)
+        raise typer.Exit(1)
+    typer.echo(f"Base refeita em {config.DB_PATH} ({tamanho / 1e6:.0f} MB).")
+
+
+def _virgula(valor) -> str:
+    return "–" if valor is None else f"{valor:.1f}".replace(".", ",")
+
+
+def _mes_iso(texto: str | None, fim: bool = False):
+    """'2024-03' -> date(2024, 3, 1); com `fim`, o primeiro dia do mês seguinte (o fim exclusivo da janela)."""
+    if not texto:
+        return None
+    ano, mes = (int(x) for x in texto.split("-")[:2])
+    return date(ano + (fim and mes == 12), (mes % 12) + 1 if fim else mes, 1)
+
+
+@app.command("percepcao-coletar")
+def percepcao_coletar(fonte: str = typer.Option("todas", help="imprensa, bases (ANEEL e consumidor.gov.br), "
+                                                             "justica, sites, instagram ou todas (todas = imprensa, "
+                                                             "bases, justiça e sites; o Instagram roda à parte)."),
+                      de: str = typer.Option("2023-11", help="Primeiro mês (AAAA-MM)."),
+                      ate: str = typer.Option(None, help="Último mês (AAAA-MM); padrão: o mês corrente."),
+                      ate_hora: str = typer.Option(None, "--ate-hora", help="Instagram: até que horas (HH:MM) as "
+                                                                           "contas leem; padrão: 20 min antes da "
+                                                                           "próxima volta (06:40 ou 18:40)."),
+                      contas_nav: str = OPCAO_CONTAS,
+                      esperar: float = typer.Option(0, help="Instagram: sem conta livre, espera até tantos minutos "
+                                                           "(a volta pode estar terminando).")):
+    """Percepção da marca em 3 anos (radar/percepcao.py): coleta as fontes públicas do passado num banco à parte
+    (data/percepcao/historico.db), fora do painel, do site e do git. Grátis. A imprensa é lenta, porque o Google
+    Notícias recusa pedidos seguidos, e continua de onde parou; as bases da ANEEL e do consumidor.gov.br baixam ~1 GB
+    uma vez só para RADAR_MIDIA_DIR.
+
+    --fonte instagram lê para trás, até out/2023, os perfis da amostra (os dez de percepcao.PERFIS_INSTAGRAM e os de
+    percepcao-perfis) com as contas
+    do navegador que estão livres, no ritmo das voltas, até o fim da janela; rode entre as voltas, quantas vezes for
+    preciso: cada vez continua a fila. Para com `vigiar --parar`."""
+    from . import percepcao
+
+    if fonte == "instagram":
+        if ate_hora:
+            hora, minuto = (int(x) for x in ate_hora.split(":"))
+            agora = datetime.now().astimezone()
+            limite = agora.replace(hour=hora, minute=minuto, second=0, microsecond=0)
+            limite += timedelta(days=1) if limite <= agora else timedelta()
+        else:
+            limite = None
+        nomes = _contas_do_navegador(contas_nav) if contas_nav else None
+        resultados = percepcao.coletar_instagram(nomes, limite, typer.echo, espera_min=esperar)
+        if any(r.get("bloqueio") for r in resultados):
+            raise typer.Exit(2)
+        return
+    fontes = {"imprensa", "bases", "justica", "sites"} if fonte == "todas" else {fonte}
+    inicio, fim = _mes_iso(de), _mes_iso(ate, fim=True) or percepcao.FIM
+    con = percepcao.abrir()
+    if "sites" in fontes:
+        typer.echo(f"Sites: {dict(percepcao.coletar_sites(con, aviso=typer.echo))}")
+    if "bases" in fontes:
+        percepcao.baixar_bases(typer.echo)
+        typer.echo(f"Bases lidas: {percepcao.processar_bases(typer.echo)}")
+    if "justica" in fontes:
+        linhas = percepcao.contar_datajud(typer.echo)
+        caminho = percepcao.gravar_justica(linhas, mun.carregar(con))
+        typer.echo(f"Justiça: {sum(l['acoes'] for l in linhas)} ações novas desde {percepcao.INICIO:%m/%Y}; {caminho}")
+    if "imprensa" in fontes:
+        typer.echo(f"Imprensa: {dict(percepcao.coletar_imprensa(con, inicio, fim, aviso=typer.echo))}")
+    modelo = percepcao.preparar_manuais()
+    typer.echo(f"À mão: o CSV do Google Trends (termos \"Energisa\" e \"falta de energia\", Tocantins, desde "
+               f"{inicio:%d/%m/%Y}) em {modelo.parent}\\trends.csv, e os números do Reclame Aqui em {modelo}.")
+
+
+@app.command("percepcao-perfis")
+def percepcao_perfis(minimo: int = typer.Option(1, help="Menções sobre energia no radar ao vivo para entrar."),
+                     dry_run: bool = typer.Option(False, "--dry-run", help="Só mostra a escolha e a previsão.")):
+    """Amplia a amostra do histórico do Instagram com os perfis monitorados que têm menção sobre energia no radar ao
+    vivo (data/percepcao/perfis_instagram.txt, do que tem mais menções para o que tem menos). As janelas das 10:00 e
+    das 22:00 leem nessa ordem, dentro das leituras que sobram das voltas."""
+    from . import percepcao
+
+    escolhidos = percepcao.escolher_perfis(minimo=minimo)
+    novos = [u for u, _ in escolhidos if u not in percepcao.PERFIS_INSTAGRAM]
+    previstas = percepcao.rolagens_previstas(perfis_=novos)
+    grandes = [u for u in novos if percepcao.grande(previstas[u])]
+    typer.echo(f"{len(novos)} perfis novos com {minimo} menção(ões) ou mais, ~{sum(previstas.values()):,} rolagens; "
+               f"{len(grandes)} grandes, lidos até onde der. Primeiros: {', '.join(novos[:8])}.")
+    if not dry_run:
+        typer.echo(f"Em {percepcao.gravar_perfis(novos)}")
+
+
+@app.command("percepcao-analisar")
+def percepcao_analisar(teto: float = typer.Option(5.0, help="Teto de gasto na DeepSeek (US$); acima, nem começa."),
+                       dry_run: bool = typer.Option(False, "--dry-run", help="Só conta as matérias e o custo.")):
+    """Analisa as matérias do passado com a régua do radar (mencoes.py e o CENA) e junta a mesma notícia, no banco do
+    levantamento. ~US$ 0,001 por matéria."""
+    from . import classificacao_deepseek as ds, mencoes, noticias, percepcao
+
+    con = percepcao.abrir()
+    materias, instagram = len(noticias.candidatos(con)), len(mencoes.candidatos(con))
+    n = materias + instagram
+    typer.echo(f"{materias} matérias e {instagram} posts do Instagram para analisar "
+               f"(~US$ {percepcao.custo_da_analise(n):.2f}; teto US$ {teto:.2f}).")
+    if dry_run:
+        return
+    _exigir_deepseek()
+    try:
+        typer.echo(f"Pronto: {percepcao.analisar(con, ds.criar_cliente(), teto, typer.echo)}")
+    except percepcao.Caro as erro:
+        typer.echo(str(erro), err=True)
+        raise typer.Exit(1)
+
+
+@app.command("percepcao-relatorio")
+def percepcao_relatorio():
+    """Junta as lentes da percepção em data/percepcao/percepcao_3anos.xlsx e .json: a série por trimestre, os números
+    por ano (IASC e Reclame Aqui), os municípios, a linha do tempo e o retrato atual do radar."""
+    from . import percepcao
+
+    r = percepcao.indicadores(percepcao.abrir())
+    typer.echo(f"{len(r['serie'])} trimestres; totais: {r['totais']}; {len(r['municipios'])} municípios; "
+               f"{len(r['eventos'])} eventos. Em {percepcao.PASTA / 'percepcao_3anos.xlsx'}")
+
+
+@app.command("cena")
+def cena_(dry_run: bool = typer.Option(False, "--dry-run", help="Só mostra quantas menções faltam e o custo."),
+          sem_ia: bool = typer.Option(False, "--sem-ia", help="Só refaz as notas (tier e tamanho), sem a IA."),
+          refazer: bool = typer.Option(False, "--refazer", help="Avalia de novo todas as menções do escopo."),
+          limite: int = typer.Option(0, help="No máximo tantas menções novas (0: todas)."),
+          planilha: bool = typer.Option(True, "--planilha/--sem-planilha", help="Grava data/export/cena.xlsx.")):
+    """A nota iCena de cada menção que cita a Energisa (uns US$ 0,0006 por menção na DeepSeek)."""
+    from . import cena
+
+    con = db.conectar()
+    itens = [] if sem_ia else cena.escopo(con, pendentes=not refazer)
+    if limite:
+        itens = itens[:limite]
+    if not sem_ia:
+        typer.echo(f"{len(itens)} menções que citam a Energisa para avaliar (até US$ {cena.custo(len(itens)):.2f} "
+                   f"na DeepSeek).")
+    if dry_run:
+        return
+    if itens:
+        _exigir_deepseek()
+        _com_deepseek(lambda cliente: cena.classificar(con, cliente, itens, aviso=typer.echo))
+    typer.echo(f"{cena.calcular(con)} notas calculadas.")
+    r = cena.resumo(con)
+    if not r["n"]:
+        return
+    typer.echo(f"iCena médio: {_virgula(r['icena'])} ({r['faixa']}), {r['n']} menções; por faixa: {r['faixas']}")
+    for nome, campo in (("rede", "por_rede"), ("tier", "por_tier"), ("sentimento", "por_sentimento"),
+                        ("abordagem", "por_abordagem"), ("tamanho", "por_tamanho")):
+        typer.echo(f"  por {nome}: " + " · ".join(f"{k} {_virgula(v['media'])} ({v['n']})"
+                                                   for k, v in r[campo].items()))
+    if planilha:
+        typer.echo(f"Planilha: {cena.planilha(con)}")
 
 
 @app.command()

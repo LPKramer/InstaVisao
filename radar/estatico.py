@@ -8,7 +8,9 @@ api/itens.json. A busca roda na página, sobre o texto já sem acento de api/bus
 mostra: as monitoradas, as que publicaram sobre a Energisa e as do mapa da base.
 
 As imagens já baixadas (capas.py) vão junto: as capas em capa/, as fotos dos perfis em foto/ e a mídia salva dos
-stories em midia/. Item sem imagem no site sai sem ela, e o cartão vira o cartaz com o texto.
+stories em midia/. Item sem imagem no site sai sem ela, e o cartão vira o cartaz com o texto. Do rádio ao vivo vão o
+cartão, a ficha com a transcrição e os recortes de áudio da fala sobre energia, em clipe/; o bloco inteiro de 30
+minutos fica só no painel (painel.so_o_site).
 
 É uma fotografia do banco, lido numa transação só (a coleta pode gravar enquanto isso): "7 dias" são os 7 dias antes
 da geração. Nada é gravado no banco nem na pasta de dados.
@@ -16,15 +18,16 @@ da geração. Nada é gravado no banco nem na pasta de dados.
 import json
 import re
 import shutil
+import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from . import capas, painel
+from . import capas, config, painel
 
 SIMPLES = re.compile(r"[0-9a-z_-][0-9a-z_.-]{0,63}")  # id que já serve de nome de arquivo
 DIAS = (7, 30, 90, None)  # os períodos dos filtros da página (DIAS_MENCOES no app.js); None é "Tudo"
 SENTIMENTOS = ("negativo", "neutro", "positivo")
-PASTAS = ("api", "capa", "foto", "midia")  # o que a geração anterior deixou e a nova refaz
+PASTAS = ("api", "capa", "foto", "midia", "clipe")  # o que a geração anterior deixou e a nova refaz
 
 
 def fnv1a(texto: str) -> int:
@@ -46,9 +49,12 @@ def _chave_dias(dias) -> str:
     return "todos" if dias is None else f"{dias:g}"
 
 
-def para_o_site(valor, com_capa: set[str], com_foto: set[str], midias: dict[str, dict]):
+def para_o_site(valor, com_capa: set[str], com_foto: set[str], midias: dict[str, dict],
+                audios: dict[str, str] | None = None):
     """A resposta do servidor com os arquivos que o site tem: capa nos posts de `com_capa`, foto nas contas de
-    `com_foto` e, nos stories de `midias`, a mídia com o endereço dela no site."""
+    `com_foto`, nos stories de `midias` a mídia com o endereço dela no site e, nos recortes do rádio, o endereço do
+    áudio no site (`audios`: endereço no servidor -> no site). Recorte sem áudio no site sai da ficha."""
+    audios = audios or {}
     if isinstance(valor, dict):
         saida = {}
         for chave, v in valor.items():
@@ -58,11 +64,13 @@ def para_o_site(valor, com_capa: set[str], com_foto: set[str], midias: dict[str,
                 saida[chave] = valor.get("username") in com_foto
             elif chave == "midia":
                 saida[chave] = midias.get(valor.get("id"))
+            elif chave == "clipes" and isinstance(v, list):
+                saida[chave] = [x | {"url": audios[x["url"]]} for x in v if x.get("url") in audios]
             else:
-                saida[chave] = para_o_site(v, com_capa, com_foto, midias)
+                saida[chave] = para_o_site(v, com_capa, com_foto, midias, audios)
         return saida
     if isinstance(valor, list):
-        return [para_o_site(v, com_capa, com_foto, midias) for v in valor]
+        return [para_o_site(v, com_capa, com_foto, midias, audios) for v in valor]
     return valor
 
 
@@ -71,10 +79,11 @@ def _copiar(origem: Path, alvo: Path) -> None:
     shutil.copyfile(origem, alvo)
 
 
-def _arquivos(con, destino: Path, itens: dict, contas: list[str]) -> tuple[set[str], set[str], dict[str, dict]]:
-    """Copia para o site o que já está baixado: as capas das menções, as fotos das contas e a mídia salva dos stories.
-    A capa do story sai da imagem que o coletor salvou, como no servidor. Devolve os ids com capa, as contas com foto e
-    a mídia de cada story."""
+def _arquivos(con, destino: Path, itens: dict, contas: list[str]
+              ) -> tuple[set[str], set[str], dict[str, dict], dict[str, str]]:
+    """Copia para o site o que já está baixado: as capas das menções, as fotos das contas, a mídia salva dos stories e
+    os recortes do rádio ao vivo. A capa do story sai da imagem que o coletor salvou, como no servidor. Devolve os ids
+    com capa, as contas com foto, a mídia de cada story e o endereço de cada recorte no site."""
     com_capa, com_foto, midias = set(), set(), {}
     stories = dict(con.execute("SELECT post_id, arquivo FROM posts WHERE tipo = 'Story' AND arquivo IS NOT NULL"))
     for post_id in itens:
@@ -95,19 +104,38 @@ def _arquivos(con, destino: Path, itens: dict, contas: list[str]) -> tuple[set[s
         if origem is not None and origem.exists():
             _copiar(origem, destino / "foto" / f"{nome_arquivo(username)}.jpg")
             com_foto.add(username)
-    return com_capa, com_foto, midias
+    return com_capa, com_foto, midias, _recortes(con, destino, itens)
+
+
+def _recortes(con, destino: Path, itens: dict) -> dict[str, str]:
+    """Copia os recortes da fala sobre energia das menções do rádio ao vivo, só de dentro de RADAR_MIDIA_DIR/clipes,
+    como o servidor. Devolve o endereço de cada um no servidor (painel._no_ar) e no site."""
+    try:
+        linhas = con.execute("SELECT post_id, n, arquivo FROM clipes WHERE rede = 'radio' ORDER BY post_id, n").fetchall()
+    except sqlite3.OperationalError:  # banco de antes da tabela
+        return {}
+    audios = {}
+    for post_id, n, arquivo in linhas:
+        origem = painel._dentro(arquivo, config.MIDIA_DIR / "clipes") if post_id in itens else None
+        if origem is None or origem.suffix.lower() not in painel.TIPOS_AUDIO or not origem.exists():
+            continue
+        alvo = destino / "clipe" / nome_arquivo(post_id) / f"{n}{origem.suffix.lower()}"
+        _copiar(origem, alvo)
+        audios[f"clipe/{post_id}/{n}"] = f"clipe/{alvo.parent.name}/{alvo.name}"
+    return audios
 
 
 class _Site:
-    def __init__(self, raiz: Path, com_capa: set[str], com_foto: set[str], midias: dict[str, dict]):
+    def __init__(self, raiz: Path, com_capa: set[str], com_foto: set[str], midias: dict[str, dict],
+                 audios: dict[str, str]):
         self.raiz = raiz
-        self.com_capa, self.com_foto, self.midias = com_capa, com_foto, midias
+        self.com_capa, self.com_foto, self.midias, self.audios = com_capa, com_foto, midias, audios
         self.nomes: set[str] = set()
         self.arquivos = 0
         self.tamanho = 0
 
     def ajustar(self, dados):
-        return para_o_site(dados, self.com_capa, self.com_foto, self.midias)
+        return para_o_site(dados, self.com_capa, self.com_foto, self.midias, self.audios)
 
     def gravar(self, caminho: str, dados) -> None:
         if caminho.lower() in self.nomes:  # dois ids com o mesmo nome de arquivo
@@ -157,7 +185,7 @@ def _contas_do_painel(con) -> list[str]:
 def _ids_das_fileiras(con, contas: list[str]) -> list[str]:
     """Toda fileira a que a página chega: as fixas, as dos setores, as de cada município (menções e contas da cidade)
     e as de cada conta."""
-    ids = [*painel.LINHAS, *(f"setor-{s}" for s in painel.NOMES_SETOR)]
+    ids = [*(l for l in painel.LINHAS if l not in painel.SO_NO_PAINEL), *(f"setor-{s}" for s in painel.NOMES_SETOR)]
     for (ibge,) in con.execute("SELECT ibge_id FROM municipios ORDER BY ibge_id").fetchall():
         ids += [f"municipio-{ibge}", f"cidade-{ibge}"]
     return ids + [f"conta-{u}" for u in contas]
@@ -236,18 +264,20 @@ def _indice_da_busca(con) -> dict:
               for l in con.execute(painel.SQL_CONTAS_TODAS + f" ORDER BY {painel.ORDENS_CONTAS['mencoes']}",
                                    (monitoradas,))]
     posts = [{"id": l["post_id"], "busca": painel.normalizar(l["legenda"]) + "\n" + painel.normalizar(l["resumo"])}
-             for l in con.execute(painel.SQL_POST + " ORDER BY p.publicado_em DESC")]
+             for l in con.execute(painel.sql_post() + " ORDER BY p.publicado_em DESC")]
     return {"contas": contas, "posts": posts}
 
 
 def exportar(con, destino: Path | str, agora: datetime | None = None) -> dict:
     """Grava o site em `destino`, com o banco lido numa transação só. Devolve quantos arquivos de dados ele tem e o
-    tamanho deles, quantas menções e contas, os ids com capa, as contas com foto e a mídia dos stories."""
+    tamanho deles, quantas menções e contas, os ids com capa, as contas com foto, a mídia dos stories e os recortes do
+    rádio."""
     fotografia = not con.in_transaction
     if fotografia:
         con.execute("BEGIN")  # a coleta pode gravar enquanto o site é gerado: tudo sai do mesmo instante do banco
     try:
-        return _exportar(con, Path(destino), agora or painel._agora())
+        with painel.so_o_site():  # sem o CENA e, no rádio, sem o bloco inteiro
+            return _exportar(con, Path(destino), agora or painel._agora())
     finally:
         if fotografia:
             con.rollback()
@@ -291,4 +321,4 @@ def _exportar(con, destino: Path, agora: datetime) -> dict:
     site.gravar("api/mapa/base.json", mapa_da_base)
     site.gravar("api/busca.json", _indice_da_busca(con))
     return {"arquivos": site.arquivos, "bytes": site.tamanho, "mencoes": len(itens), "contas": len(contas),
-            "com_capa": site.com_capa, "com_foto": site.com_foto, "midias": site.midias}
+            "com_capa": site.com_capa, "com_foto": site.com_foto, "midias": site.midias, "audios": site.audios}

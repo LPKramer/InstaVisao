@@ -154,7 +154,7 @@ def test_analisa_em_lotes_e_alerta_relatos_no_mesmo_lugar(con, municipios):
     assert (vigia.ARQUIVO_ALERTAS.read_text(encoding="utf-8").count("Setor Sul")) == 1
     assert cm.alertas_de_relatos(con, aviso=avisos.append) == 0  # um por lugar por dia
 
-    r = cm.resumo(con, dias=30)
+    r = cm.resumo(con, dias=30, agora=AGORA)
     assert r["comentarios"] == 45 and r["negativos_pct"] == 9 and r["relatos"] == {"falta_energia": 4}  # 4 de 45
     assert r["lugares"]["Setor Sul (Gurupi)"] == 3
 

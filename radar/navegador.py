@@ -579,12 +579,16 @@ class Navegador:
         return item_de_perfil(visita["user"], visita["posts"], visita["parecidas"])
 
     def posts(self, username: str, desde: str, limite: int | None = None,
-              atualizar_desde: str | None = None) -> list[dict]:
+              atualizar_desde: str | None = None, ao_ler=None) -> list[dict]:
         """Posts publicados a partir de `desde` (data ou instante ISO), do mais novo ao mais antigo, rolando a grade
         do perfil. Posts fixados antigos ficam de fora sem interromper a leitura.
 
         Com `atualizar_desde`, os posts da primeira página (que vem de graça com a visita) publicados a partir dessa
-        data também voltam, para atualizar curtidas e comentários; rolar, só por post novo."""
+        data também voltam, para atualizar curtidas e comentários; rolar, só por post novo.
+
+        Com `ao_ler`, cada página vai para ele assim que chega (os posts dela que entram, talvez nenhum); se ele
+        devolver False, a leitura para ali. O histórico longo (percepcao.py) grava assim aos poucos e respeita o
+        prazo."""
         visita = self._visitar(username, parecidas=False)  # o monitoramento não usa as contas parecidas
         nos, tem_mais = visita["posts"], visita["tem_mais"]
         corte = _instante(desde)
@@ -592,7 +596,8 @@ class Navegador:
         primeira_pagina = True
         encontrados = []
         while True:
-            passou_do_corte = False
+            passou_do_corte = atingiu = False
+            pagina = []
             for no in nos:
                 post = post_do_site(no)
                 post["ownerUsername"] = post["ownerUsername"] or username
@@ -600,12 +605,16 @@ class Navegador:
                 if quando is None or quando < corte:
                     passou_do_corte = passou_do_corte or not post["isPinned"]
                     if primeira_pagina and quando is not None and quando >= corte_gratis:
-                        encontrados.append(post)
+                        pagina.append(post)
                     continue
-                encontrados.append(post)
-                if limite and len(encontrados) >= limite:
-                    return encontrados
-            if passou_do_corte or not tem_mais:
+                pagina.append(post)
+                if limite and len(encontrados) + len(pagina) >= limite:
+                    atingiu = True
+                    break
+            encontrados += pagina
+            if ao_ler is not None and ao_ler(pagina) is False:
+                return encontrados
+            if atingiu or passou_do_corte or not tem_mais:
                 return encontrados
             primeira_pagina = False
             nos, tem_mais = self._ler(self.cliente.rolar)

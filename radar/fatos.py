@@ -541,13 +541,15 @@ def mover(con, rede: str, post_id: str, para: int | None) -> int:
 
 # --- Leitura ------------------------------------------------------------------------------------
 
-def resumo(con, fato_id: int) -> dict | None:
+def resumo(con, fato_id: int, redes: tuple[str, ...] | None = None) -> dict | None:
     """O agrupamento visto de fora: perfis (o site e o perfil do mesmo portal contam uma vez), posts, redes, as somas e
-    a primeira e a última aparição."""
+    a primeira e a última aparição. Com `redes`, só os posts dessas redes (as que o painel mostra)."""
+    so = " AND p.rede IN (SELECT value FROM json_each(?))" if redes else ""
+    extra = (json.dumps(list(redes)),) if redes else ()
     linhas = [dict(l) for l in con.execute(
         "SELECT p.rede, p.post_id, p.username, p.tipo, p.publicado_em, p.curtidas, p.comentarios, p.visualizacoes, "
         "p.url, p.interacoes_estimadas FROM fato_mencao f JOIN posts p ON p.rede = f.rede AND p.post_id = f.post_id "
-        "WHERE f.fato_id = ? ORDER BY p.publicado_em", (fato_id,))]
+        f"WHERE f.fato_id = ?{so} ORDER BY p.publicado_em", (fato_id, *extra))]
     fato = con.execute("SELECT titulo FROM fatos WHERE id = ?", (fato_id,)).fetchone()
     if not linhas or not fato:
         return None
@@ -555,8 +557,8 @@ def resumo(con, fato_id: int) -> dict | None:
     soma = lambda campo: sum(l[campo] or 0 for l in linhas)  # noqa: E731
     estadual = con.execute(
         "SELECT 1 FROM fato_mencao f JOIN posts p ON p.rede = f.rede AND p.post_id = f.post_id JOIN classificacoes k "
-        "ON k.rede = p.rede AND k.username = p.username WHERE f.fato_id = ? AND k.abrangencia = 'estadual' LIMIT 1",
-        (fato_id,)).fetchone() is not None
+        f"ON k.rede = p.rede AND k.username = p.username WHERE f.fato_id = ?{so} AND k.abrangencia = 'estadual' "
+        "LIMIT 1", (fato_id, *extra)).fetchone() is not None
     return {
         "id": fato_id, "titulo": fato["titulo"], "posts": len(linhas),
         "perfis": len({veiculos(l["rede"], l["username"]) for l in linhas}),
@@ -578,10 +580,10 @@ def fato_do_post(con, rede: str, post_id: str) -> int | None:
     return linha[0] if linha else None
 
 
-def ficha(con, rede: str, post_id: str) -> dict | None:
-    """O agrupamento do post para a ficha, só quando a mesma notícia saiu em mais de um post."""
+def ficha(con, rede: str, post_id: str, redes: tuple[str, ...] | None = None) -> dict | None:
+    """O agrupamento do post para a ficha, só quando a mesma notícia saiu em mais de um post (das `redes`)."""
     fato_id = fato_do_post(con, rede, post_id)
-    dados = resumo(con, fato_id) if fato_id else None
+    dados = resumo(con, fato_id, redes) if fato_id else None
     return dados if dados and dados["posts"] >= 2 else None
 
 

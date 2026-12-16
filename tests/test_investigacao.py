@@ -167,3 +167,42 @@ def test_reprocessar_os_brutos_da_busca(con, municipios, tmp_path, monkeypatch):
     resumo = bp.reprocessar_brutos(con)
     assert resumo["arquivos"] == 1 and resumo["a_investigar"] == 1
     assert [a["username"] for a in inv.pendentes(con)] == ["luzimanguesnewto"]
+
+
+def test_conta_incerta_achada_por_termo_com_cidade_do_to_vai_para_a_analise(con, municipios):
+    """O reel "Será que o apagão era real?", achado por "sem energia palmas": a investigação não soube onde a conta
+    fica (0,2), e o post vai para a análise com o termo, em vez de ser descartado."""
+    bp.ingerir(con, "sem energia palmas", [nav.post_do_site(media("G1", "pessoa_comum", "Será que o apagão era real?"))],
+               municipios, AGORA)
+    _ingerir(con, municipios, [media("G2", "pessoa_comum", "Sem energia de novo, Energisa")])  # termo sem cidade
+    resumo = inv.investigar(con, ia_falsa()[0], None, inv.pendentes(con), aviso=lambda _: None)
+    assert resumo["em_duvida"] == 1  # sem navegador, fica na fila: nada muda ainda
+    inv.gravar(con, "pessoa_comum", VEREDITOS["pessoa_comum"][0], 1, "m", municipios)
+    estados = dict(con.execute("SELECT p.shortcode, b.estado FROM posts_busca b JOIN posts p USING (rede, post_id)"))
+    assert estados == {"G1": "pelo_termo", "G2": "descartado"}
+    [candidato] = bp.candidatos(con)
+    texto = mencoes.descrever(candidato)
+    assert candidato["shortcode"] == "G1" and mencoes.FORMATO_BUSCA in texto
+    assert mencoes.FORMATO_PELO_TERMO.format(termo="sem energia palmas") in texto
+    assert bp.situacao(con)["pelo_termo"] == 1
+
+    # Post novo da conta incerta: entra pelo termo com cidade e fica de fora pelo termo sem.
+    assert _ingerir(con, municipios, [media("G3", "pessoa_comum", "Acabou a energia")])["conta_incerta"] == 1
+    resumo = bp.ingerir(con, "falta de energia palmas", [nav.post_do_site(media("G4", "pessoa_comum", "Sem luz"))],
+                        municipios, AGORA)
+    assert resumo["pelo_termo"] == 1
+    # O descartado, achado de novo por um termo com cidade, vai para a análise com esse termo.
+    bp.ingerir(con, "energisa palmas", [nav.post_do_site(media("G2", "pessoa_comum", "Sem energia de novo, Energisa"))],
+               municipios, AGORA)
+    assert tuple(con.execute("SELECT b.estado, b.termo FROM posts_busca b JOIN posts p USING (rede, post_id) "
+                             "WHERE p.shortcode = 'G2'").fetchone()) == ("pelo_termo", "energisa palmas")
+
+
+def test_conta_situada_fora_nao_entra_pelo_termo(con, municipios):
+    bp.ingerir(con, "energisa palmas", [nav.post_do_site(media("H1", "mironbataguassu", "Descaso da Energisa, sem luz"))],
+               municipios, AGORA)
+    inv.investigar(con, ia_falsa()[0], Coletor(), inv.pendentes(con), aviso=lambda _: None)  # Bataguassu-MS, 0,9
+    assert con.execute("SELECT estado FROM posts_busca").fetchone()[0] == "descartado" and bp.candidatos(con) == []
+    resumo = bp.ingerir(con, "energisa palmas", [nav.post_do_site(media("H2", "mironbataguassu", "Cadê a energia?"))],
+                        municipios, AGORA)
+    assert resumo["conta_de_fora"] == 1

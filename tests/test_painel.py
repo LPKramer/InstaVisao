@@ -65,6 +65,16 @@ def test_titulo_limpa_emojis_hashtags_e_links():
     assert painel.titulo("palavra " * 40, limite=30).endswith("…")
 
 
+def test_destaque_poe_os_ultimos_dias_antes_da_noticia_grande_e_velha(con, municipios):
+    conta(con, municipios, "portalto", [
+        post(10, curtidas=9000, comentarios=900, legenda="Apagão deixa Gurupi no escuro", codigo="V1"),
+        post(1, curtidas=20, comentarios=2, legenda="Bairro sem energia desde ontem em Gurupi", codigo="N1"),
+    ], seguidores=20_000)
+    cliente, _ = deepseek_falso(lambda _: resposta_deepseek(analise()))
+    mc.analisar(con, cliente, mc.candidatos(con), aviso=lambda _: None)
+    assert [p["id"] for p in painel.destaques(con)] == ["id-N1", "id-V1"]  # a velha completa o topo, depois
+
+
 def test_inicio_tem_destaque_fileiras_e_top10(con, municipios):
     _base(con, municipios)
     dados = painel.inicio(con)

@@ -95,6 +95,21 @@ def test_posts_rola_ate_a_data_sem_parar_no_fixado(tmp_path):
     assert all(p["ownerUsername"] == "portal" for p in itens) and coletor.leituras == 2
 
 
+def test_posts_entregam_cada_pagina_e_param_quando_pedem(tmp_path):
+    coletor, cliente = navegador(
+        tmp_path, visitas={"portal": visita([no(1, 1), no(2, 2)], True)},
+        rolagens=[([no(3, 3), no(4, 4)], True), ([no(5, 5)], True), ([no(6, 6)], False)])
+    paginas = []
+
+    def ao_ler(pagina):
+        paginas.append([p["id"] for p in pagina])
+        return len(paginas) < 2  # na segunda página, o prazo acabou
+
+    itens = coletor.posts("portal", "2000-01-01", ao_ler=ao_ler)
+    assert paginas == [["1", "2"], ["3", "4"]] and [p["id"] for p in itens] == ["1", "2", "3", "4"]
+    assert cliente.pedidos == [("perfil", "portal"), ("rolar", None)]  # não rola a terceira
+
+
 def test_posts_respeitam_limite_e_desde_por_conta(tmp_path):
     recentes = visita([no(1, 0.5), no(2, 1.5), no(3, 2.5)], False)
     coletor, _ = navegador(tmp_path, visitas={"a": recentes})

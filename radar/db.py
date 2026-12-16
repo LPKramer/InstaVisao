@@ -1,4 +1,6 @@
 """Esquema SQLite e funções de gravação. A coluna `rede` deixa a base pronta para X, Facebook e TikTok."""
+import gzip
+import shutil
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -346,6 +348,46 @@ CREATE TABLE IF NOT EXISTS transcricoes (
 );
 CREATE INDEX IF NOT EXISTS transcricoes_por_estado ON transcricoes (estado);
 
+-- Recortes do ao vivo (transcricao.gravar_clipes): o áudio em volta de cada fala sobre energia, com 30 s de cada
+-- lado, para ouvir no painel e no alerta. O arquivo fica fora do repositório (RADAR_MIDIA_DIR/clipes).
+CREATE TABLE IF NOT EXISTS clipes (
+    rede       TEXT NOT NULL,
+    post_id    TEXT NOT NULL,
+    n          INTEGER NOT NULL,          -- a ordem do recorte no bloco
+    inicio     REAL NOT NULL,             -- segundos desde o começo do bloco
+    fim        REAL NOT NULL,
+    texto      TEXT,                      -- a fala sobre energia do recorte, com o minuto
+    arquivo    TEXT NOT NULL,
+    criado_em  TEXT NOT NULL,
+    PRIMARY KEY (rede, post_id, n)
+);
+
+-- A nota iCena das menções que citam a Energisa (cena.py).
+CREATE TABLE IF NOT EXISTS cena (
+    rede             TEXT NOT NULL,
+    post_id          TEXT NOT NULL,
+    sentimento       TEXT,                -- positivo | favoravel | desfavoravel | negativo
+    abordagem        TEXT,                -- protagonista | coadjuvante | citacao
+    porta_voz        INTEGER,             -- 1: uma pessoa da Energisa fala no conteúdo
+    porta_voz_nome   TEXT,
+    nota             INTEGER,             -- 1: nota oficial ou posicionamento da Energisa
+    mensagens        TEXT,                -- JSON: as mensagens-chave (cena.MENSAGENS)
+    justificativa    TEXT,
+    caracteres       INTEGER,             -- o texto avaliado (a matéria inteira, quando achada no site)
+    modelo           TEXT,
+    classificado_em  TEXT,
+    veiculo          TEXT,                -- fatos.Veiculos: o domínio do site, ig:<conta> ou radio:<rádio>
+    tier             TEXT,                -- S, 1, 2, 3, 4 ou 5
+    tier_origem      TEXT,                -- tabela (radar/dados/cena_veiculos.csv) | regra
+    tamanho          TEXT,                -- grande | medio | pequeno
+    fala_segundos    REAL,                -- rádio: a fala sobre energia
+    escena           INTEGER,
+    icena            REAL,
+    faixa            TEXT,                -- ruim | atenção | bom | ótimo
+    calculado_em     TEXT,
+    PRIMARY KEY (rede, post_id)
+);
+
 -- Sites de notícia lidos direto pelo feed (sites.py): portais, jornais, investigativos e as páginas das rádios.
 CREATE TABLE IF NOT EXISTS sites (
     dominio        TEXT PRIMARY KEY,
@@ -416,6 +458,46 @@ def conectar_leitura(caminho: Path | str | None = None) -> sqlite3.Connection:
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA busy_timeout = 30000")
     return con
+
+
+ARQUIVO_GZ = config.DATA_DIR / "radar.db.gz"  # a base compactada que vai para o GitHub (o limite lá é 100 MB)
+
+
+def compactar(destino: Path | str = ARQUIVO_GZ, origem: Path | str | None = None) -> tuple[int, int]:
+    """Uma cópia consistente da base, compactada em gzip: o backup do SQLite (vale com a vigilância gravando), sem as
+    páginas livres. A data fica fora do cabeçalho, para a mesma base dar o mesmo arquivo. Devolve o tamanho da base e o
+    do arquivo compactado."""
+    destino = Path(destino)
+    copia = destino.with_name(destino.name + ".tmp")
+    copia.unlink(missing_ok=True)
+    fonte = conectar_leitura(origem)
+    alvo = sqlite3.connect(copia)
+    try:
+        fonte.backup(alvo)
+        alvo.execute("VACUUM")
+    finally:
+        alvo.close()
+        fonte.close()
+    tamanho = copia.stat().st_size
+    parcial = destino.with_name(destino.name + ".parcial")
+    with open(copia, "rb") as entrada, open(parcial, "wb") as bruto, \
+            gzip.GzipFile(filename="radar.db", mode="wb", fileobj=bruto, compresslevel=6, mtime=0) as saida:
+        shutil.copyfileobj(entrada, saida, 1 << 20)
+    copia.unlink()
+    parcial.replace(destino)
+    return tamanho, destino.stat().st_size
+
+
+def descompactar(origem: Path | str = ARQUIVO_GZ, destino: Path | str | None = None) -> int:
+    """Refaz a base a partir do arquivo compactado. Não apaga uma base que já existe. Devolve o tamanho da base."""
+    destino = Path(destino or config.DB_PATH)
+    if destino.exists():
+        raise FileExistsError(f"Já existe uma base em {destino}: apague ou renomeie antes.")
+    parcial = destino.with_name(destino.name + ".parcial")
+    with gzip.open(origem, "rb") as entrada, open(parcial, "wb") as saida:
+        shutil.copyfileobj(entrada, saida, 1 << 20)
+    parcial.replace(destino)
+    return destino.stat().st_size
 
 
 def _migrar(con: sqlite3.Connection) -> None:

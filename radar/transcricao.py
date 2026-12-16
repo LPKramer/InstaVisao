@@ -8,7 +8,9 @@ de áudio que a própria grade do perfil traz: nenhuma leitura a mais. Daí em d
 3. transcreve com o faster-whisper na CPU (modelo small em int8, com detecção de voz);
 4. guarda a transcrição completa fora do repositório (RADAR_MIDIA_DIR) e, no banco, só os trechos que falam de
    energia (com um vizinho de cada lado), com os telefones mascarados;
-5. com energia na fala, a DeepSeek analisa o post (mencoes.py, com os trechos), a menção negativa vira alerta e a
+5. no bloco do ao vivo (aovivo.py), recorta o áudio em volta de cada fala sobre energia (tabela clipes), para ouvir
+   no painel e no alerta; o bloco inteiro fica BLOCOS_DIAS dias no disco;
+6. com energia na fala, a DeepSeek analisa o post (mencoes.py, com os trechos), a menção negativa vira alerta e a
    consolidação agrupa a mesma notícia (fatos.py).
 """
 from __future__ import annotations
@@ -36,11 +38,22 @@ ESPERA = 300  # fila vazia: olha de novo depois disso
 LOTE = 10
 TAM_TRECHOS = 2000
 TAXA = 16000
-# Só nomes próprios: palavras de assunto no prompt levam o modelo a "ouvir" o assunto na música e no silêncio.
-PROMPT = "Rádio do Tocantins. Energisa, Palmas, Araguaína, Gurupi, Porto Nacional, Paraíso do Tocantins."
+# Só nomes de cidade: palavras de assunto no prompt levam o modelo a "ouvir" o assunto na música e no silêncio. Na
+# música e no silêncio o Whisper também repete o próprio prompt como se fosse fala (em 12/nov, "Rádio do Tocantins."):
+# por isso a Energisa fica fora dele (a cópia viraria menção falsa) e a cópia sai do texto (_sem_prompt).
+PROMPT = "Palmas, Araguaína, Gurupi, Porto Nacional, Paraíso do Tocantins."
+PALAVRAS_PROMPT = [mencoes.normalizar(p) for p in re.findall(r"\w+", PROMPT)]
+COPIA_MINIMA = 4  # palavras seguidas do prompt, na ordem dele, que contam como cópia ("Paraíso do Tocantins" é fala)
 # Frases que o Whisper inventa na música e no silêncio.
 ALUCINACOES = ("legendas pela comunidade", "amara.org", "obrigado por assistir", "obrigada por assistir",
                "inscreva-se no canal", "legendado por", "legenda adriana zanotto")
+# Como o Whisper escreve "Energisa" quando erra. Vira "Energisa" no texto, para a busca de energia, a IA e o painel
+# acharem a marca. O "energiza" minúsculo é o verbo: só vira a marca depois de artigo ("a energiza", "da energiza").
+RE_MARCA = re.compile(r"\b(?:Energiza|[Ee]nerj[iy][sz]a|[Ee]nergysa|energisa)\b")
+RE_MARCA_VERBO = re.compile(r"\b([Aa]|[Àà]|[Dd]a|[Nn]a|[Pp]ela) energiza\b")
+# O recorte do ao vivo: tantos segundos de áudio antes e depois da fala sobre energia.
+CLIPE_MARGEM = 30
+BLOCOS_DIAS = 7  # o bloco inteiro do ao vivo fica tantos dias no disco (aovivo.limpar), para ouvir ou transcrever de novo
 RE_TELEFONE = re.compile(r"(?<!\d)(?:\+?55[\s.-]?)?(?:\(?\d{2}\)?[\s.-]?)?9?[\s.-]?\d{4}[\s.-]?\d{4}(?!\d)")
 ESTADOS = ("pendente", "feita", "sem_fala", "expirado", "erro")
 
@@ -172,6 +185,37 @@ def _valido(segmento) -> bool:
     return not any(frase in texto for frase in ALUCINACOES)
 
 
+def _sem_prompt(texto: str) -> str:
+    """O trecho sem a cópia do prompt: COPIA_MINIMA ou mais palavras seguidas do prompt, na ordem dele."""
+    palavras = list(re.finditer(r"\w+", texto))
+    normais = [mencoes.normalizar(p.group()) for p in palavras]
+    tirar, i = [], 0
+    while i < len(palavras):
+        maior = 0
+        for j in range(len(PALAVRAS_PROMPT)):
+            k = 0
+            while i + k < len(normais) and j + k < len(PALAVRAS_PROMPT) and normais[i + k] == PALAVRAS_PROMPT[j + k]:
+                k += 1
+            maior = max(maior, k)
+        if maior >= COPIA_MINIMA:
+            tirar.append((palavras[i].start(), palavras[i + maior - 1].end()))
+            i += maior
+        else:
+            i += 1
+    for inicio, fim in reversed(tirar):
+        texto = texto[:inicio] + texto[fim:]
+    return " ".join(texto.split()).strip(" .,;:-") if tirar else texto
+
+
+def _marca(texto: str) -> str:
+    return RE_MARCA_VERBO.sub(lambda m: f"{m[1]} Energisa", RE_MARCA.sub("Energisa", texto))
+
+
+def limpar(texto: str) -> str:
+    """O texto de um segmento como vai para o banco: sem a cópia do prompt e com a Energisa escrita certo."""
+    return _marca(_sem_prompt(" ".join(texto.split())))
+
+
 class Transcritor:
     """O faster-whisper na CPU, carregado na primeira vez. O modelo é baixado uma vez para RADAR_MIDIA_DIR/modelos
     (o small tem ~0,5 GB e transcreve ~8x mais rápido que o tempo real num Ryzen de 8 núcleos)."""
@@ -193,7 +237,8 @@ class Transcritor:
         self.carregar()
         segmentos, _ = self._modelo.transcribe(audio, language="pt", vad_filter=True, beam_size=1,
                                                condition_on_previous_text=False, initial_prompt=PROMPT)
-        return [Trecho(s.start, s.end, " ".join(s.text.split())) for s in segmentos if _valido(s)]
+        trechos = [Trecho(s.start, s.end, limpar(s.text)) for s in segmentos if _valido(s)]
+        return [t for t in trechos if re.search(r"[^\W\d_]", t.texto)]
 
 
 def mascarar(texto: str) -> str:
@@ -204,30 +249,85 @@ def _tempo(segundos: float) -> str:
     return f"{int(segundos) // 60:02d}:{int(segundos) % 60:02d}"
 
 
-def trechos_de_energia(trechos: list[Trecho]) -> str:
-    """Os trechos que falam de energia (mencoes.RE_ENERGIA), com um vizinho de cada lado para dar contexto, e os
-    telefones mascarados. Vazio se a fala não toca no assunto."""
+def grupos_de_energia(trechos: list[Trecho]) -> list[list[int]]:
+    """Os índices dos trechos que falam de energia (mencoes.RE_ENERGIA), com um vizinho de cada lado para dar
+    contexto, em grupos de trechos seguidos."""
     marcados = set()
     for i, t in enumerate(trechos):
         if mencoes.menciona_energia(t.texto):
             marcados |= {i - 1, i, i + 1}
-    blocos, anterior = [], None
+    grupos: list[list[int]] = []
     for i in sorted(j for j in marcados if 0 <= j < len(trechos)):
-        linha = f"[{_tempo(trechos[i].inicio)}] {mascarar(trechos[i].texto)}"
-        if anterior is not None and i == anterior + 1:
-            blocos[-1] += " " + linha
+        if grupos and i == grupos[-1][-1] + 1:
+            grupos[-1].append(i)
         else:
-            blocos.append(linha)
-        anterior = i
-    return " (…) ".join(blocos)[:TAM_TRECHOS]
+            grupos.append([i])
+    return grupos
+
+
+def _texto(trechos: list[Trecho], grupo: list[int]) -> str:
+    return " ".join(f"[{_tempo(trechos[i].inicio)}] {mascarar(trechos[i].texto)}" for i in grupo)
+
+
+def trechos_de_energia(trechos: list[Trecho]) -> str:
+    """Os trechos que falam de energia, com um vizinho de cada lado e os telefones mascarados. Vazio se a fala não
+    toca no assunto."""
+    return " (…) ".join(_texto(trechos, g) for g in grupos_de_energia(trechos))[:TAM_TRECHOS]
+
+
+def janelas_dos_clipes(trechos: list[Trecho], duracao: float, margem: float = CLIPE_MARGEM) -> list[dict]:
+    """Os recortes do áudio: cada fala sobre energia com `margem` segundos de cada lado; recortes que se tocam viram
+    um só. Cada um com o início e o fim (em segundos) e o texto dele."""
+    janelas: list[dict] = []
+    for grupo in grupos_de_energia(trechos):
+        inicio = max(0.0, trechos[grupo[0]].inicio - margem)
+        fim = min(duracao, trechos[grupo[-1]].fim + margem)
+        if janelas and inicio <= janelas[-1]["fim"]:
+            janelas[-1]["fim"] = round(max(janelas[-1]["fim"], fim), 1)
+            janelas[-1]["texto"] += " (…) " + _texto(trechos, grupo)
+        else:
+            janelas.append({"inicio": round(inicio, 1), "fim": round(fim, 1), "texto": _texto(trechos, grupo)})
+    return janelas
+
+
+def arquivo_do_clipe(rede: str, post_id: str, n: int) -> Path:
+    return config.MIDIA_DIR / "clipes" / f"{rede}_{post_id}_{n}.m4a"
+
+
+def recortar(origem: Path, inicio: float, fim: float, destino: Path) -> None:
+    """O pedaço do áudio em AAC (toca em qualquer navegador, inclusive no celular), pelo ffmpeg do imageio-ffmpeg."""
+    import imageio_ffmpeg
+
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-loglevel", "error", "-y", "-ss", f"{inicio:.1f}", "-i",
+         str(origem), "-t", f"{fim - inicio:.1f}", "-vn", "-ac", "1", "-ar", str(TAXA), "-c:a", "aac", "-b:a", "32k",
+         "-movflags", "+faststart", str(destino)],
+        capture_output=True, check=True, timeout=300, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def gravar_clipes(con, rede: str, post_id: str, origem: Path, trechos: list[Trecho], duracao: float,
+                  recortar=recortar) -> int:
+    """Recorta o áudio em volta de cada fala sobre energia e guarda os recortes na tabela clipes. Devolve quantos."""
+    con.execute("DELETE FROM clipes WHERE rede = ? AND post_id = ?", (rede, post_id))
+    feitos = 0
+    for n, janela in enumerate(janelas_dos_clipes(trechos, duracao)):
+        destino = arquivo_do_clipe(rede, post_id, n)
+        recortar(origem, janela["inicio"], janela["fim"], destino)
+        con.execute("INSERT INTO clipes (rede, post_id, n, inicio, fim, texto, arquivo, criado_em) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (rede, post_id, n, janela["inicio"], janela["fim"],
+                                                        janela["texto"][:TAM_TRECHOS], str(destino), db.agora()))
+        feitos += 1
+    return feitos
 
 
 def arquivo_completo(rede: str, post_id: str) -> Path:
     return config.MIDIA_DIR / "transcricoes" / f"{rede}_{post_id}.txt"
 
 
-def processar(con, item: dict, transcritor, baixar=baixar, converter=pcm) -> tuple[str, bool]:
-    """Um vídeo da fila, do download à gravação. Devolve o novo estado e se a fala tem energia."""
+def processar(con, item: dict, transcritor, baixar=baixar, converter=pcm, recortar=recortar) -> tuple[str, bool]:
+    """Um vídeo da fila (ou um bloco do ao vivo), do download à gravação. Devolve o novo estado e se a fala tem
+    energia."""
     pasta = config.MIDIA_DIR / "tmp"
     pasta.mkdir(parents=True, exist_ok=True)
     caminho = urllib.parse.urlsplit(item["midia_url"]).path
@@ -257,19 +357,26 @@ def processar(con, item: dict, transcritor, baixar=baixar, converter=pcm) -> tup
         if estado == "erro" or not local:  # o bloco gravado fica para a nova tentativa
             destino.unlink(missing_ok=True)
         return estado, False
-    destino.unlink(missing_ok=True)
+    if not local:  # o bloco do ao vivo fica BLOCOS_DIAS dias no disco (aovivo.limpar)
+        destino.unlink(missing_ok=True)
 
     energia = trechos_de_energia(trechos)
     if trechos:
         completo = arquivo_completo(*chave)
         completo.parent.mkdir(parents=True, exist_ok=True)
         completo.write_text("\n".join(f"[{_tempo(t.inicio)}] {t.texto}" for t in trechos) + "\n", encoding="utf-8")
+    falha = None
+    if local and energia:
+        try:
+            gravar_clipes(con, *chave, destino, trechos, len(audio) / TAXA, recortar)
+        except Exception as erro:  # sem o recorte, a fala continua no banco e vai para a análise
+            falha = f"recorte: {type(erro).__name__}: {erro}"[:200]
     estado = "feita" if trechos else "sem_fala"
     con.execute(
         "UPDATE transcricoes SET estado = ?, midia_url = NULL, segundos = ?, trechos = ?, energia = ?, modelo = ?, "
-        "cpu_segundos = ?, erro = NULL, feito_em = ? WHERE rede = ? AND post_id = ?",
+        "cpu_segundos = ?, erro = ?, feito_em = ? WHERE rede = ? AND post_id = ?",
         (estado, round(len(audio) / TAXA, 1), energia or None, int(bool(energia)), getattr(transcritor, "nome", None),
-         round(time.process_time() - inicio, 1), db.agora(), *chave))
+         round(time.process_time() - inicio, 1), falha, db.agora(), *chave))
     con.commit()
     return estado, bool(energia)
 
@@ -348,6 +455,8 @@ def vigiar(con, cliente, transcritor, ate: datetime, aviso=print, dormir=time.sl
     total = Counter()
     parar = threading.Event()
     gravador = None
+    if apagados := aovivo.limpar(BLOCOS_DIAS):
+        aviso(f"ao vivo: {apagados} blocos com mais de {BLOCOS_DIAS} dias apagados (os recortes ficam)")
     if ao_vivo and aovivo.emissoras():
         gravador = aovivo.gravar_em_segundo_plano(config.DB_PATH, aviso, parar)
         aviso(f"ao vivo: {len(aovivo.emissoras())} rádios, gravadas na janela de cada uma (radios_ao_vivo.csv)")

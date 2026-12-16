@@ -4,7 +4,9 @@ os vídeos. A fala que toca em energia vai para a análise, com a rádio, a cida
 alerta e a consolidação (fatos.py) junta a mesma notícia de rádio, site e Instagram.
 
 Cada bloco vira um "post" da rede 'radio' (a rádio é a "conta"). O áudio é gravado em Opus a 24 kbps (uns 5 MB por
-bloco), em RADAR_MIDIA_DIR/aovivo, e é apagado depois de transcrito. O gravador roda dentro do `transcrever`.
+bloco), em RADAR_MIDIA_DIR/aovivo, e fica lá transcricao.BLOCOS_DIAS dias (`limpar`), para ouvir no painel ou
+transcrever de novo. O recorte de cada fala sobre energia (transcricao.gravar_clipes) fica para sempre. O gravador roda
+dentro do `transcrever`.
 """
 from __future__ import annotations
 
@@ -40,6 +42,29 @@ def emissoras(arquivo: Path = ARQUIVO) -> list[dict]:
         return [r for r in csv.DictReader(f) if r["ativo"].strip().lower() == "sim" and r["stream"].strip()]
 
 
+def pasta_dos_blocos() -> Path:
+    return config.MIDIA_DIR / "aovivo"
+
+
+def arquivo_do_bloco(post_id: str) -> Path:
+    """O bloco gravado (o nome do arquivo é o id do post), se ainda estiver no disco."""
+    return pasta_dos_blocos() / f"{post_id}.ogg"
+
+
+def limpar(dias: float, agora: float | None = None) -> int:
+    """Apaga os blocos gravados há mais de `dias` dias. Devolve quantos."""
+    pasta = pasta_dos_blocos()
+    if not pasta.exists():
+        return 0
+    limite = (agora if agora is not None else datetime.now(timezone.utc).timestamp()) - dias * 86400
+    apagados = 0
+    for arquivo in pasta.glob("*.ogg"):
+        if arquivo.stat().st_mtime < limite:
+            arquivo.unlink(missing_ok=True)
+            apagados += 1
+    return apagados
+
+
 def _hora(texto: str) -> hora:
     h, m = texto.strip().split(":")
     return hora(int(h), int(m))
@@ -68,10 +93,10 @@ def registrar(con, emissora: dict, caminho: Path, inicio: datetime, fim: datetim
     post_id = f"{emissora['slug']}_{local_ini:%Y%m%d_%H%M}"
     db.upsert_conta(con, {"username": emissora["slug"], "nome": emissora["nome"], "completo": 1,
                           "url_externa": emissora.get("site") or None, "origem": "ao_vivo"}, rede=REDE)
-    con.execute(
+    con.execute(  # o link do post é o site da rádio (o painel toca o recorte; o sinal ao vivo não é link)
         "INSERT INTO posts (rede, post_id, username, url, tipo, publicado_em, legenda, medido_em) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (rede, post_id) DO NOTHING",
-        (REDE, post_id, emissora["slug"], emissora.get("site") or emissora["stream"], TIPO,
+        (REDE, post_id, emissora["slug"], emissora.get("site") or None, TIPO,
          inicio.isoformat(timespec="seconds"),
          f"{emissora['nome']} ({emissora['cidade']}), ao vivo das {local_ini:%H:%M} às {local_fim:%H:%M} "
          f"de {local_ini:%d/%m/%Y}", db.agora()))
@@ -92,7 +117,7 @@ class Gravador:
                  pasta: Path | None = None):
         self.con, self.aviso, self.abrir = con, aviso, abrir
         self.lista = emissoras() if lista is None else lista
-        self.pasta = pasta or config.MIDIA_DIR / "aovivo"
+        self.pasta = pasta or pasta_dos_blocos()
         self.gravando: dict[str, tuple] = {}  # slug -> (processo, caminho, início, fim previsto)
         self.pausa: dict[str, datetime] = {}  # slug -> quando tentar de novo (sinal fora do ar)
 

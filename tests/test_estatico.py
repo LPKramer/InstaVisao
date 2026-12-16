@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, quote, unquote
 
 import pytest
 
-from radar import capas, db, estatico, painel
+from radar import aovivo, capas, config, db, estatico, painel
 
 from conftest import conta
 from test_painel import _base, _jpeg
@@ -45,13 +45,16 @@ def pasta(tmp_path, monkeypatch):
 
 
 def _servidor(con, pedido: str, agora, feito: dict) -> dict:
-    """O que o servidor responderia ao pedido (como o do-GET o lê), com os arquivos que o site `feito` tem."""
+    """O que o servidor responderia ao pedido (como o do-GET o lê) no modo do site público (sem o CENA e sem o bloco
+    inteiro do rádio), com os arquivos que o site `feito` tem."""
     rota, _, consulta = pedido.partition("?")
     q = {k: v[-1] for k, v in parse_qs(consulta).items()}
-    dados = painel.responder(con, unquote(rota), q, agora)
+    with painel.so_o_site():
+        dados = painel.responder(con, unquote(rota), q, agora)
     if dados is None:
         return {"erro": 404}
-    return json.loads(json.dumps(estatico.para_o_site(dados, feito["com_capa"], feito["com_foto"], feito["midias"])))
+    return json.loads(json.dumps(estatico.para_o_site(dados, feito["com_capa"], feito["com_foto"], feito["midias"],
+                                                      feito["audios"])))
 
 
 def _baixadas(*, capas_de=(), fotos_de=()) -> None:
@@ -177,6 +180,61 @@ def test_site_tem_a_pagina_os_dados_e_as_imagens_baixadas(con, municipios, tmp_p
     with pytest.raises(FileExistsError):
         estatico.exportar(con, outra)
     assert (outra / "nota.txt").read_text(encoding="utf-8") == "minha"
+
+
+def test_o_radio_vai_para_o_site_com_a_transcricao_e_os_recortes(con, municipios, tmp_path, monkeypatch):
+    """A clipagem das rádios vai para o site público como está no painel: o cartão, a fileira, a contagem, a busca, a
+    parte da rádio na mesma notícia e a ficha com a transcrição e os recortes de áudio, copiados para clipe/. O bloco
+    inteiro de 30 minutos e o recorte de fora da pasta dos clipes ficam fora."""
+    monkeypatch.setattr(config, "MIDIA_DIR", tmp_path / "midia")
+    _base(con, municipios)
+    radio = "capital_fm_20261112_0600"
+    db.upsert_conta(con, {"username": "capital_fm", "nome": "Capital FM", "origem": "ao_vivo"}, rede="radio")
+    con.execute("INSERT INTO posts (rede, post_id, username, tipo, publicado_em, legenda, medido_em) VALUES "
+                "('radio', ?, 'capital_fm', 'AoVivo', '2026-11-12T09:00:00+00:00', 'Capital FM, ao vivo', 'x')", (radio,))
+    con.execute("INSERT INTO mencoes (rede, post_id, sobre_energia, cita_energisa, tema, sentimento, resumo, "
+                "analisada_em) VALUES ('radio', ?, 1, 1, 'falta_energia', 'negativo', 'Apagão na rádio', 'x')", (radio,))
+    # Na mesma notícia do apagão, no painel e no site.
+    fato = con.execute("INSERT INTO fatos (titulo, criado_em, atualizado_em) VALUES ('Apagão', 'x', 'x')").lastrowid
+    for rede, post_id in (("instagram", "id-G1"), ("radio", radio)):
+        con.execute("INSERT INTO fato_mencao (rede, post_id, fato_id, como, ligado_em) VALUES (?, ?, ?, 'ia', 'x')",
+                    (rede, post_id, fato))
+    # Dois recortes: um na pasta dos clipes e um fora dela (o servidor também não o entrega). E o bloco inteiro.
+    pasta_clipes = config.MIDIA_DIR / "clipes"
+    pasta_clipes.mkdir(parents=True)
+    dentro, fora = pasta_clipes / f"{radio}_0.m4a", tmp_path / "fora.m4a"
+    dentro.write_bytes(b"m4a-0")
+    fora.write_bytes(b"m4a-1")
+    for n, arquivo in enumerate((dentro, fora)):
+        con.execute("INSERT INTO clipes (rede, post_id, n, inicio, fim, texto, arquivo, criado_em) VALUES "
+                    "('radio', ?, ?, 0, 60, ?, ?, 'x')", (radio, n, f"[06:0{n}] Bairro sem energia, diz ouvinte.", str(arquivo)))
+    bloco = aovivo.arquivo_do_bloco(radio)
+    bloco.parent.mkdir(parents=True, exist_ok=True)
+    bloco.write_bytes(b"ogg")
+    con.commit()
+    ficha_painel = painel.post(con, radio)
+    assert ficha_painel["bloco"] == f"bloco/{radio}" and len(ficha_painel["clipes"]) == 2
+    site, agora = tmp_path / "site", painel._agora()
+    feito = estatico.exportar(con, site, agora)
+    assert feito["mencoes"] == 3 and feito["audios"] == {f"clipe/{radio}/0": f"clipe/{radio}/0.m4a"}
+    assert (site / "clipe" / radio / "0.m4a").read_bytes() == b"m4a-0" and not (site / "clipe" / radio / "1.m4a").exists()
+    assert radio in json.loads((site / "api" / "itens.json").read_text(encoding="utf-8"))
+    ficha = json.loads((site / "api" / "post" / f"{radio}.json").read_text(encoding="utf-8"))
+    assert ficha["clipes"] == [{"url": f"clipe/{radio}/0.m4a", "texto": "[06:00] Bairro sem energia, diz ouvinte."}]
+    assert ficha["bloco"] is None and "cena" not in ficha and ficha["fato"]["posts"] == 2
+    radios = json.loads((site / "api" / "linha" / "radios.json").read_text(encoding="utf-8"))
+    assert all(ids == [[radio]] for ids in radios["combos"].values() if ids != [[]])
+    assert json.loads((site / "api" / "status.json").read_text(encoding="utf-8"))["mencoes"] == 3
+    busca = json.loads((site / "api" / "busca.json").read_text(encoding="utf-8"))
+    assert radio in {p["id"] for p in busca["posts"]}
+    if NODE:  # o estatico.js responde o mesmo que o servidor no modo do site
+        _conferir(con, tmp_path, [f"post/{radio}", "linha/radios", "linha/mencoes", "post/id-G1"],
+                  agora, feito)
+    # De novo na mesma pasta, sem o recorte no disco: o áudio velho sai, e a ficha fica com a transcrição do bloco.
+    dentro.unlink()
+    feito = estatico.exportar(con, site)
+    assert feito["audios"] == {} and not (site / "clipe").exists()
+    assert json.loads((site / "api" / "post" / f"{radio}.json").read_text(encoding="utf-8"))["clipes"] == []
 
 
 @pytest.mark.skipif(not NODE, reason="precisa do Node para rodar o estatico.js")

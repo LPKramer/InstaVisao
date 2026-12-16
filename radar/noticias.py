@@ -57,8 +57,12 @@ def consultas(municipios) -> list[str]:
     return list(dict.fromkeys(lista))
 
 
-def endereco(consulta: str, dias: int | None) -> str:
-    q = f"{consulta} when:{dias}d" if dias else consulta
+def endereco(consulta: str, dias: int | None, de: str | None = None, ate: str | None = None) -> str:
+    """A busca dos últimos `dias` dias, ou da janela [de, ate) em AAAA-MM-DD (percepcao.py, o passado)."""
+    if de and ate:
+        q = f"{consulta} after:{de} before:{ate}"
+    else:
+        q = f"{consulta} when:{dias}d" if dias else consulta
     return f"{URL}?{urllib.parse.urlencode({'q': q, 'hl': 'pt-BR', 'gl': 'BR', 'ceid': 'BR:pt-419'})}"
 
 
@@ -128,12 +132,15 @@ def veiculos_fora(con) -> set[str]:
     return {l[0] for l in con.execute("SELECT username FROM contas WHERE rede = ? AND descartada IS NOT NULL", (REDE,))}
 
 
-def ingerir(con, itens: list[dict], municipios) -> Counter:
-    """Grava veículos e matérias do TO. Uma matéria já gravada (de outra consulta) não conta de novo."""
+def ingerir(con, itens: list[dict], municipios, exigir_to: bool = True) -> Counter:
+    """Grava veículos e matérias do TO. Uma matéria já gravada (de outra consulta) não conta de novo. Sem
+    `exigir_to` (a busca da marca no passado, percepcao.py), entra também a matéria sem o TO no título; a que cita
+    outra distribuidora continua fora, e a IA descarta o fato de outro estado."""
     resumo = Counter()
     fora = veiculos_fora(con)
     for item in itens:
-        if item["dominio"] in fora or not do_tocantins(item["titulo"], municipios):
+        outra = bool(RE_OUTRA_DISTRIBUIDORA.search(mun.normalizar(item["titulo"])))
+        if item["dominio"] in fora or outra or (exigir_to and not do_tocantins(item["titulo"], municipios)):
             resumo["fora_do_to"] += 1
             continue
         db.upsert_conta(con, {"username": item["dominio"], "nome": item["veiculo"], "url_externa": item["site"],
