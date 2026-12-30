@@ -464,22 +464,29 @@ def conectar_leitura(caminho: Path | str | None = None) -> sqlite3.Connection:
 ARQUIVO_GZ = config.DATA_DIR / "radar.db.gz"  # a base compactada que vai para o GitHub (o limite lá é 100 MB)
 
 
-def compactar(destino: Path | str = ARQUIVO_GZ, origem: Path | str | None = None) -> tuple[int, int]:
-    """Uma cópia consistente da base, compactada em gzip: o backup do SQLite (vale com a vigilância gravando), sem as
-    páginas livres. A data fica fora do cabeçalho, para a mesma base dar o mesmo arquivo. Devolve o tamanho da base e o
-    do arquivo compactado."""
+def copiar(destino: Path | str, origem: Path | str | None = None) -> int:
+    """Uma cópia consistente da base num arquivo só: o backup do SQLite (vale com a vigilância gravando), sem as páginas
+    livres e sem o modo WAL. Troca o destino, se já existe. Devolve o tamanho."""
     destino = Path(destino)
-    copia = destino.with_name(destino.name + ".tmp")
-    copia.unlink(missing_ok=True)
+    destino.unlink(missing_ok=True)
     fonte = conectar_leitura(origem)
-    alvo = sqlite3.connect(copia)
+    alvo = sqlite3.connect(destino)
     try:
         fonte.backup(alvo)
+        alvo.execute("PRAGMA journal_mode = DELETE")
         alvo.execute("VACUUM")
     finally:
         alvo.close()
         fonte.close()
-    tamanho = copia.stat().st_size
+    return destino.stat().st_size
+
+
+def compactar(destino: Path | str = ARQUIVO_GZ, origem: Path | str | None = None) -> tuple[int, int]:
+    """A cópia da base (`copiar`) compactada em gzip. A data fica fora do cabeçalho, para a mesma base dar o mesmo
+    arquivo. Devolve o tamanho da base e o do arquivo compactado."""
+    destino = Path(destino)
+    copia = destino.with_name(destino.name + ".tmp")
+    tamanho = copiar(copia, origem)
     parcial = destino.with_name(destino.name + ".parcial")
     with open(copia, "rb") as entrada, open(parcial, "wb") as bruto, \
             gzip.GzipFile(filename="radar.db", mode="wb", fileobj=bruto, compresslevel=6, mtime=0) as saida:

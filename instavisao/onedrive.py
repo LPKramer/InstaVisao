@@ -5,7 +5,8 @@ Na pasta InstaVisao do OneDrive corporativo (ou na de RADAR_ONEDRIVE_DIR, no .en
 - instavisao.db: SQLite leve, só com as menções sobre energia e o que o Radar Reputação usa delas. A tabela `meta` diz
   quando foi gerado (`gerado_em`), até quando vai a coleta (`coletado_em`) e em que computador (`pc`);
 - mencoes_energisa.xlsx: a planilha das menções (relatorio.py);
-- backup/radar.db.gz: a base inteira, uma vez por dia. Num computador novo, `recuperar-base` parte dela.
+- backup/radar.db: a base inteira, uma vez por dia. Num computador novo, `recuperar-base` parte dela. Vai sem
+  compactar porque o OneDrive da empresa não envia .gz nem .zip.
 
 Cada arquivo é feito fora do OneDrive e troca o anterior de uma vez, para ninguém ler um pela metade. Só um computador
 coleta por vez: dois dividiriam a base e usariam as mesmas contas do Instagram (`outro_coletor`)."""
@@ -25,7 +26,7 @@ from . import config, db, relatorio
 NOME_PASTA = "InstaVisao"
 ARQUIVO_LEVE = "instavisao.db"
 ARQUIVO_PLANILHA = "mencoes_energisa.xlsx"
-ARQUIVO_BACKUP = Path("backup") / "radar.db.gz"
+ARQUIVO_BACKUP = Path("backup") / "radar.db"
 HORAS_BACKUP = 20
 HORAS_COLETOR = 24
 TENTATIVAS, ESPERA = 4, 3  # segundos entre as tentativas de trocar um arquivo em uso
@@ -146,7 +147,7 @@ def exportar(con, pasta_: Path, pc: str | None = None, agora: datetime | None = 
         relatorio.exportar(con, aqui / ARQUIVO_PLANILHA)
         prontos = [(aqui / ARQUIVO_LEVE, Path(ARQUIVO_LEVE)), (aqui / ARQUIVO_PLANILHA, Path(ARQUIVO_PLANILHA))]
         if fazer_backup:
-            db.compactar(aqui / ARQUIVO_BACKUP.name, _caminho(con))
+            db.copiar(aqui / ARQUIVO_BACKUP.name, _caminho(con))
             prontos.append((aqui / ARQUIVO_BACKUP.name, ARQUIVO_BACKUP))
         for origem, nome in prontos:
             if not _trocar(origem, pasta_ / nome, dormir):
@@ -200,7 +201,7 @@ def recuperar(copias: list[Path], destino: Path | None = None, aviso=print) -> P
         for i, copia in enumerate(c for c in copias if Path(c).is_file()):
             aberta = Path(provisoria) / f"{i}.db"
             try:
-                db.descompactar(copia, aberta)
+                (db.descompactar if Path(copia).suffix == ".gz" else shutil.copyfile)(copia, aberta)
                 con = sqlite3.connect(f"{aberta.as_uri()}?mode=ro", uri=True)
                 try:
                     if con.execute("PRAGMA quick_check").fetchone()[0] != "ok":

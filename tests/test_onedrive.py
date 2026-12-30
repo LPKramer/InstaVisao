@@ -86,8 +86,10 @@ def test_exporta_os_tres_arquivos_e_o_backup_uma_vez_por_dia(base, tmp_path):
     feito = onedrive.exportar(base, pasta, "PC-1", AGORA)
     assert feito["mencoes"] == 1 and feito["falhas"] == []
     assert {p.relative_to(pasta).as_posix() for p in pasta.rglob("*") if p.is_file()} == {
-        "instavisao.db", "mencoes_energisa.xlsx", "backup/radar.db.gz"}
-    copia = pasta / "backup" / "radar.db.gz"
+        "instavisao.db", "mencoes_energisa.xlsx", "backup/radar.db"}  # .gz e .zip o OneDrive da empresa não envia
+    copia = pasta / "backup" / "radar.db"
+    assert _ler(copia, "SELECT COUNT(*) FROM posts") == [(base.execute("SELECT COUNT(*) FROM posts").fetchone()[0],)]
+    assert copia.read_bytes()[18:20] == b"\x01\x01"  # sem WAL, como a base leve
     recente = (AGORA - timedelta(hours=5)).timestamp()
     os.utime(copia, (recente, recente))
     assert not onedrive.exportar(base, pasta, "PC-1", AGORA)["backup"]
@@ -138,10 +140,11 @@ def test_recupera_a_copia_com_a_coleta_mais_nova(tmp_path):
     copias = []
     for nome, medido in (("repositorio", "2026-12-16T10:00:00+00:00"), ("onedrive", "2026-12-29T10:00:00+00:00")):
         _base(tmp_path / f"{nome}.db", medido).close()
-        copias.append(tmp_path / f"{nome}.db.gz")
-        db.compactar(copias[-1], tmp_path / f"{nome}.db")
-    quebrada = tmp_path / "quebrada.db.gz"
-    quebrada.write_bytes(copias[1].read_bytes()[:500])  # o OneDrive ainda baixando
+        copias.append(tmp_path / f"{nome}.db.gz" if nome == "repositorio" else tmp_path / "backup" / "radar.db")
+        copias[-1].parent.mkdir(exist_ok=True)
+        (db.compactar if nome == "repositorio" else db.copiar)(copias[-1], tmp_path / f"{nome}.db")
+    quebrada = tmp_path / "quebrada.db"
+    quebrada.write_bytes(copias[1].read_bytes()[:5000])  # o OneDrive ainda baixando
     destino = tmp_path / "novo" / "radar.db"
     assert onedrive.recuperar([copias[0], quebrada, tmp_path / "nao_existe.gz", copias[1]], destino) == copias[1]
     assert [p.name for p in destino.parent.iterdir()] == ["radar.db"]
