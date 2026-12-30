@@ -37,7 +37,7 @@ def test_janelas_trimestres_e_endereco_com_periodo():
         "2023T4", "2024T1", "2024T2", None]
     url = noticias.endereco('"Energisa" Tocantins', None, "2024-03-01", "2024-04-01")
     assert "after%3A2024-03-01+before%3A2024-04-01" in url and "when" not in url
-    assert "when%3A3d" in noticias.endereco("x", 3)  # a busca do radar ao vivo não muda
+    assert "when%3A3d" in noticias.endereco("x", 3)  # a busca do InstaVisão ao vivo não muda
 
 
 def test_ingerir_sem_exigir_o_to_no_titulo(con, municipios):
@@ -45,7 +45,7 @@ def test_ingerir_sem_exigir_o_to_no_titulo(con, municipios):
               "site": "https://portal.com.br", "link": "https://x/a", "publicado_em": "2024-03-01T10:00:00Z"},
              {"id": "b", "titulo": "Energisa MT reajusta a tarifa", "veiculo": "MT", "dominio": "mt.com.br",
               "site": "https://mt.com.br", "link": "https://x/b", "publicado_em": "2024-03-01T10:00:00Z"}]
-    assert noticias.ingerir(con, itens, municipios)["fora_do_to"] == 2  # o radar ao vivo exige o TO no título
+    assert noticias.ingerir(con, itens, municipios)["fora_do_to"] == 2  # o InstaVisão ao vivo exige o TO no título
     resumo = noticias.ingerir(con, itens, municipios, exigir_to=False)
     assert (resumo["novas"], resumo["fora_do_to"]) == (1, 1)  # outra distribuidora continua fora
 
@@ -61,7 +61,7 @@ def test_banco_a_parte_com_as_referencias_do_radar(tmp_path, municipios, con):
     assert historico.execute("SELECT COUNT(*) FROM municipios").fetchone()[0] == 139
     assert {tuple(l) for l in historico.execute("SELECT rede, username FROM contas")} == {
         ("instagram", "portalto"), ("web", "portal.com.br")}
-    assert historico.execute("SELECT COUNT(*) FROM posts").fetchone()[0] == 0  # nada do radar ao vivo
+    assert historico.execute("SELECT COUNT(*) FROM posts").fetchone()[0] == 0  # nada do InstaVisão ao vivo
 
 
 def test_sites_pela_busca_do_wordpress_com_cache(con, municipios, tmp_path, monkeypatch):
@@ -493,7 +493,7 @@ def test_analise_para_acima_do_teto_e_roda_a_regua_do_radar(con, municipios):
             return resposta_deepseek({"sentimento": "negativo", "abordagem": "protagonista", "mensagens": []})
         return resposta_deepseek(analise(municipios=["Palmas"], resumo=texto[-60:]))
 
-    # Um perfil da amostra do Instagram, monitorado no radar: o post com energia entra; o outro, não.
+    # Um perfil da amostra do Instagram, monitorado no InstaVisão: o post com energia entra; o outro, não.
     conta(con, municipios, "portalgurupi", [post(900, legenda="Falta de energia no Setor Sul", codigo="ig1"),
                                             post(901, legenda="Festa na praça", codigo="ig2")])
     cliente, chamadas = deepseek_falso(responder)

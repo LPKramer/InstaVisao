@@ -1,7 +1,7 @@
 """Fotos de perfil e capas das menções que faltam no painel, buscadas pela Apify (pago por resultado).
 
 O painel baixa as imagens enquanto o endereço guardado vale (~4 dias). Conta sem foto e menção coletada antes de o
-radar guardar o endereço da capa precisam de uma leitura nova: o profile scraper traz a foto e os 12 posts mais
+InstaVisão guardar o endereço da capa precisam de uma leitura nova: o profile scraper traz a foto e os 12 posts mais
 recentes da conta (com capa), e o instagram-scraper traz, pelo link, a capa das menções que ficaram de fora desses 12.
 Em seguida as imagens já são baixadas para data/capas/. `python -m instavisao imagens`.
 """

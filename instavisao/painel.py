@@ -1,4 +1,4 @@
-"""Painel do radar no navegador, no estilo dos serviços de streaming: destaque, fileiras de capas, Top 10 e a ficha de
+"""Painel do InstaVisão no navegador, no estilo dos serviços de streaming: destaque, fileiras de capas, Top 10 e a ficha de
 cada post. Mostra só o que tem a ver com a Energisa, direta ou indiretamente: as menções (posts e stories que a IA
 ligou à empresa ou ao serviço de energia) e as contas que as publicaram.
 
@@ -1048,7 +1048,7 @@ def _trava(destino: Path) -> threading.Lock:
 
 
 class Painel(BaseHTTPRequestHandler):
-    server_version = "Radar"
+    server_version = "InstaVisao"
     caminho_banco: Path | None = None
 
     def log_message(self, formato, *args):  # o terminal mostra só o endereço do painel

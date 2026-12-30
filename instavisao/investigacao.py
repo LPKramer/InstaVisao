@@ -5,7 +5,7 @@ O post de uma pessoa comum quase nunca cita a cidade ("Até quando vamos aceitar
 Cada autor que a busca não sabe situar fica na fila e a DeepSeek o investiga, em duas etapas:
 1. só com o que já veio na busca (o @, o nome, os posts e os locais marcados), sem leitura nova. Com confiança de
    CONFIANCA_DECIDE ou mais, o veredito fica;
-2. na dúvida, o radar lê o perfil (uma leitura: bio, link, posts recentes com os locais marcados) e a DeepSeek
+2. na dúvida, o InstaVisão lê o perfil (uma leitura: bio, link, posts recentes com os locais marcados) e a DeepSeek
    responde de novo. No máximo config.INVESTIGAR_PERFIS_DIA perfis por dia.
 
 A conta é do TO com uf "TO", confiança de CONFIANCA_TO ou mais e, quando a DeepSeek diz a cidade, um município do TO

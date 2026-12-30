@@ -1,7 +1,7 @@
 [project]
-name = "radar-reputacao"
+name = "instavisao"
 version = "0.1.0"
-description = "Radar de reputação Energisa — banco de contas de notícia e fofoca do Instagram (Tocantins)"
+description = "InstaVisão — banco de contas de notícia e fofoca do Instagram (Tocantins)"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]

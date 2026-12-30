@@ -1,7 +1,7 @@
 ﻿# Transcrição dos vídeos das rádios e gravação das rádios ao vivo (jornais da manhã) numa janela própria, em prioridade
 # baixa, ao lado da vigilância (que enche a fila dos vídeos).
 # Uso (numa janela do PowerShell): powershell -ExecutionPolicy Bypass -File .\transcrever.ps1 -Horas 24
-# -Ate 05:40 roda até a próxima vez que o relógio marcar essa hora: é o que a tarefa "Radar - radio" do agendar.ps1
+# -Ate 05:40 roda até a próxima vez que o relógio marcar essa hora: é o que a tarefa "InstaVisão - radio" do agendar.ps1
 # roda todo dia às 05:50, e assim ela termina antes da do dia seguinte começar.
 # Para parar: Ctrl+C nesta janela.
 param([double]$Horas = 24, [string]$Modelo = '', [string]$Ate = '')
@@ -11,7 +11,7 @@ Set-Location $PSScriptRoot
 $OutputEncoding = [Text.Encoding]::UTF8
 $env:PYTHONIOENCODING = 'utf-8'
 $env:PYTHONUNBUFFERED = '1'
-$host.UI.RawUI.WindowTitle = 'Radar - transcricao das radios (Ctrl+C para parar)'
+$host.UI.RawUI.WindowTitle = 'InstaVisão - transcricao das radios (Ctrl+C para parar)'
 # O python herda a prioridade: a vigilância e o uso do PC têm a vez.
 (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 $log = Join-Path $PSScriptRoot 'data\transcricao.log'

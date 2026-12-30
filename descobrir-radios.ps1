@@ -8,7 +8,7 @@ Set-Location $PSScriptRoot
 $OutputEncoding = [Text.Encoding]::UTF8
 $env:PYTHONIOENCODING = 'utf-8'
 $env:PYTHONUNBUFFERED = '1'
-$host.UI.RawUI.WindowTitle = 'Radar - descoberta das radios'
+$host.UI.RawUI.WindowTitle = 'InstaVisão - descoberta das radios'
 $log = Join-Path $PSScriptRoot 'data\radios.log'
 
 & (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m instavisao radios-propor --descobrir --conta $Conta --orcamento $Orcamento 2>&1 | ForEach-Object {

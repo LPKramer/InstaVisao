@@ -3,7 +3,7 @@ no Threads e a `x1` só no X (o arquivo data/navegador/redes-<conta>.txt diz as 
 só do Instagram). O ponto de partida é a menção: a busca por palavra-chave (busca_posts.py) acha os posts e a
 investigação (investigacao.py) situa quem postou.
 
-Como no Instagram, o radar não chama endereços por conta própria: abre as páginas e lê as respostas que o próprio
+Como no Instagram, o InstaVisão não chama endereços por conta própria: abre as páginas e lê as respostas que o próprio
 site recebe. O formato delas é interno e muda; o piloto (`python -m instavisao piloto-rede`) guarda tudo o que veio numa
 busca e num perfil, para os leitores serem escritos sobre amostras reais.
 """

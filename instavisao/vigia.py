@@ -1,4 +1,4 @@
-"""Vigilância contínua: em vez de uma rodada por dia, o radar fica rodando e visita primeiro as páginas mais atrasadas.
+"""Vigilância contínua: em vez de uma rodada por dia, o InstaVisão fica rodando e visita primeiro as páginas mais atrasadas.
 
 Cada conta monitorada tem um intervalo entre visitas, conforme a prioridade:
 - foco (1 h): influenciadores e páginas de fofoca;

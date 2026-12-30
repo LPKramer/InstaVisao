@@ -1,15 +1,15 @@
 """Percepção da marca em 3 anos (nov/2023 a nov/2026): o levantamento à parte, com fontes públicas que guardam o
-passado. A base do radar começa em ago/2026, então o histórico vem de fora:
-- imprensa: o Google Notícias mês a mês (after:/before:), analisado com a régua do radar (mencoes.py e cena.py);
+passado. A base do InstaVisão começa em ago/2026, então o histórico vem de fora:
+- imprensa: o Google Notícias mês a mês (after:/before:), analisado com a régua do InstaVisão (mencoes.py e cena.py);
 - cliente: o consumidor.gov.br (base mensal), as manifestações na própria distribuidora e a ouvidoria da ANEEL;
 - satisfação oficial: o IASC da ANEEL;
 - conflito: as ações sobre fornecimento de energia no TJTO (DataJud);
 - atenção: o Google Trends (CSV baixado à mão em data/percepcao/manual);
 - contexto: DEC e FEC (ANEEL);
-- o radar no passado: os sites do radar pela busca da API do WordPress e uma amostra de dez perfis do Instagram lidos
+- o InstaVisão no passado: os sites do InstaVisão pela busca da API do WordPress e uma amostra de dez perfis do Instagram lidos
   para trás pelo navegador, entre as voltas da vigia.
 
-Nada daqui entra no radar ao vivo: o banco é data/percepcao/historico.db, as saídas ficam em data/percepcao (fora do
+Nada daqui entra no InstaVisão ao vivo: o banco é data/percepcao/historico.db, as saídas ficam em data/percepcao (fora do
 git, que publica o data/export) e os downloads grandes em RADAR_MIDIA_DIR/percepcao. As respostas da internet ficam em
 cache, para repetir sem pedir de novo. Não rode o painel nem o `capas` sobre este banco: o capas.limpar apagaria as
 capas do painel ao vivo.
@@ -69,7 +69,7 @@ def _copiar(destino, origem, tabela: str, onde: str = "") -> int:
 
 
 def abrir(caminho: Path | None = None, principal: Path | None = None):
-    """O banco do levantamento, com os municípios e, do banco do radar aberto só para leitura, as contas, as
+    """O banco do levantamento, com os municípios e, do banco do InstaVisão aberto só para leitura, as contas, as
     classificações e os municípios das contas (o veículo de cada site e o tier do CENA dependem deles), e o score, as
     listas e a revisão (que dizem quais perfis do Instagram são monitorados, para a análise das menções)."""
     con = db.conectar(Path(caminho or BANCO))
@@ -349,8 +349,8 @@ def comarca(orgao: str | None, municipios) -> str | None:
     return max(achados, key=lambda m: m["populacao"] or 0)["nome"] if achados else None
 
 
-# --- Sites do radar (a busca da API do WordPress) -------------------------------------------------------
-# O Google Notícias não indexa boa parte dos sites pequenos. Dos sites do radar (sites.base_candidata: a curadoria, os
+# --- Sites do InstaVisão (a busca da API do WordPress) -------------------------------------------------------
+# O Google Notícias não indexa boa parte dos sites pequenos. Dos sites do InstaVisão (sites.base_candidata: a curadoria, os
 # veículos do Google Notícias e os sites das contas de notícia do TO), os que deixam a API do WordPress aberta
 # respondem à busca por "energisa" com data; os outros ficam de fora. A matéria que o Google Notícias já trouxe (mesmo
 # site, mesmo título) não entra de novo (sites.ingerir).
@@ -395,7 +395,7 @@ def _buscar_wp(dominio: str, baixar_, dormir, inicio: date = INICIO, fim: date =
 
 def coletar_sites(con, principal: Path | None = None, aviso=print, baixar_=None, dormir=time.sleep,
                   paralelo: int = 6) -> Counter:
-    """As matérias com "energisa" de cada site do radar desde `INICIO`, gravadas no banco histórico como as do
+    """As matérias com "energisa" de cada site do InstaVisão desde `INICIO`, gravadas no banco histórico como as do
     Google Notícias (rede 'web')."""
     origem = db.conectar_leitura(Path(principal or config.DB_PATH))
     try:
@@ -406,7 +406,7 @@ def coletar_sites(con, principal: Path | None = None, aviso=print, baixar_=None,
     municipios = mun.carregar(con)
     agora = datetime.now(timezone.utc)
     dominios = sorted(base)
-    aviso(f"Sites: {len(dominios)} na base do radar; a busca da API do WordPress em cada um...")
+    aviso(f"Sites: {len(dominios)} na base do InstaVisão; a busca da API do WordPress em cada um...")
     with ThreadPoolExecutor(paralelo) as executor:
         respostas = list(executor.map(lambda d: _buscar_wp(d, baixar_, dormir), dominios))
     resumo = Counter(sites=len(dominios))
@@ -435,7 +435,7 @@ PERFIS_INSTAGRAM = [
     "gurupimilgrau_", "euamolagoa_",  # Gurupi e o sudoeste
     "biconoticias", "jornalwebsaga_picarra_xambioa",  # o norte e o Bico do Papagaio
 ]
-# A amostra ampliada em 24/nov: os perfis monitorados com menção sobre energia no radar ao vivo, um por linha, do que
+# A amostra ampliada em 24/nov: os perfis monitorados com menção sobre energia no InstaVisão ao vivo, um por linha, do que
 # tem mais menções para o que tem menos (escolher_perfis), em PASTA. A ordem é a da leitura.
 ARQUIVO_PERFIS = "perfis_instagram.txt"
 RODADA_INSTAGRAM = "percepcao-instagram"  # a fila (tabela `tarefas` do banco histórico), de uma janela à outra
@@ -465,7 +465,7 @@ def perfis_instagram(arquivo: Path | None = None) -> list[str]:
 
 
 def escolher_perfis(principal: Path | None = None, minimo: int = 1) -> list[tuple[str, int]]:
-    """Os perfis monitorados pelo radar com `minimo` menções sobre energia ou mais no Instagram ao vivo, da maior
+    """Os perfis monitorados pelo InstaVisão com `minimo` menções sobre energia ou mais no Instagram ao vivo, da maior
     contagem para a menor. Ficam de fora as contas da Energisa e as menções achadas só pelo termo da busca (muitas
     são da Energisa de outros estados)."""
     from . import monitoramento
@@ -509,7 +509,7 @@ def leituras_livres(arquivo: Path, ate: datetime, teto: int | None = None) -> in
 
 def rolagens_previstas(principal: Path | None = None, perfis_: list[str] | None = None,
                        inicio: date = INICIO) -> dict[str, int]:
-    """Rolagens da grade até `inicio`, pelo ritmo de posts de cada perfil no radar (no máximo, todos os posts dele),
+    """Rolagens da grade até `inicio`, pelo ritmo de posts de cada perfil no InstaVisão (no máximo, todos os posts dele),
     na ordem de leitura."""
     from . import monitoramento
 
@@ -1214,7 +1214,7 @@ def _ibge(nome: str | None, municipios) -> int | None:
 
 def indicadores(con, pasta: Path | None = None, principal: Path | None = None) -> dict:
     """Junta as lentes: a série por trimestre, os números por ano (IASC e Reclame Aqui), os municípios, a linha do
-    tempo e o retrato atual do radar. Grava data/percepcao/percepcao_3anos.xlsx e .json (fora do git)."""
+    tempo e o retrato atual do InstaVisão. Grava data/percepcao/percepcao_3anos.xlsx e .json (fora do git)."""
     pasta = Path(pasta or PASTA)
     municipios = mun.carregar(con)
     imprensa = [dict(l) for l in con.execute(SQL_IMPRENSA)
@@ -1390,8 +1390,8 @@ def _eventos(imprensa, continuidade, trends) -> list[dict]:
 
 
 def retrato_atual(principal: Path | None = None, desde: str = "2026-08-01") -> dict:
-    """O que o radar viu desde que começou (ago/2026): as menções por rede e sentimento, o CENA, os temas e o tom
-    dos comentários. O banco do radar é aberto só para leitura."""
+    """O que o InstaVisão viu desde que começou (ago/2026): as menções por rede e sentimento, o CENA, os temas e o tom
+    dos comentários. O banco do InstaVisão é aberto só para leitura."""
     caminho = Path(principal or config.DB_PATH)
     if not caminho.exists():
         return {}
@@ -1439,9 +1439,9 @@ class Caro(RuntimeError):
 
 
 def analisar(con, cliente, teto_usd: float = TETO_USD, aviso=print, modelo: str = config.MODELO) -> dict:
-    """A régua do radar no passado: a análise das menções (tema, setor, sentimento), o CENA das que citam a Energisa e
+    """A régua do InstaVisão no passado: a análise das menções (tema, setor, sentimento), o CENA das que citam a Energisa e
     a consolidação da mesma notícia. Para antes de chamar a IA se o custo estimado passar do teto. Entram as matérias
-    (Google Notícias e sites) e os posts da amostra do Instagram que passam no filtro de palavras do radar."""
+    (Google Notícias e sites) e os posts da amostra do Instagram que passam no filtro de palavras do InstaVisão."""
     materias, instagram = noticias.candidatos(con), mencoes.candidatos(con)
     posts = materias + instagram
     estimativa = custo_da_analise(len(posts))

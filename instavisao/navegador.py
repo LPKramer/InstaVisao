@@ -1,7 +1,7 @@
 """Coleta pelo navegador: o Edge, logado no Instagram, abre as páginas como uma pessoa faria.
 
 Cada leitura é uma visita à página de um perfil (ou uma rolagem dela, à página de stories da conta, ou uma busca
-na caixa de pesquisa). O radar
+na caixa de pesquisa). O InstaVisão
 não chama endereços por conta própria: ele lê as respostas que o próprio site recebe para montar a página
 (`/api/graphql`). Uma visita ao perfil traz os dados da conta, os 12 posts mais recentes e as contas parecidas;
 cada rolagem traz mais 12 posts.
@@ -10,7 +10,7 @@ Não há custo por resultado. A classe `Navegador` tem a interface de `apify.Api
 formato dos atores da Apify, então enriquecer, monitorar e historico funcionam sem mudança. As visitas seguem um
 ritmo lento e param no primeiro aviso do Instagram (429, checkpoint, pedido de login); o que já foi gravado fica, e
 os comandos continuam de onde pararam. Comentários ainda não: a página do post só os carrega com mais interação.
-Os stories vêm embutidos no HTML da página /stories/<conta>/, antes do botão "Ver story": o radar os lê dali, sem
+Os stories vêm embutidos no HTML da página /stories/<conta>/, antes do botão "Ver story": o InstaVisão os lê dali, sem
 abrir o visualizador.
 
 O formato das respostas é interno do site e pode mudar; toda a leitura fica neste arquivo.
@@ -282,7 +282,7 @@ def item_de_perfil(usuario: dict, nos: list[dict], parecidas: list[dict]) -> dic
 
 
 def story_do_site(item: dict, dono: str) -> dict:
-    """Story (`reels_media[].items[]`) -> o que o radar guarda: endereços da mídia e o texto que vem pronto."""
+    """Story (`reels_media[].items[]`) -> o que o InstaVisão guarda: endereços da mídia e o texto que vem pronto."""
     imagens = (item.get("image_versions2") or {}).get("candidates") or []
     maior = max(imagens, key=lambda c: c.get("width") or 0, default={})
     videos = item.get("video_versions") or []
@@ -376,7 +376,7 @@ def comentarios_do_html(html: str) -> tuple[list[dict], bool]:
 
 
 def comentario_do_site(no: dict, url_post: str) -> dict:
-    """Comentário -> item no formato do comment scraper da Apify. Quem comentou fica de fora: o radar só guarda o
+    """Comentário -> item no formato do comment scraper da Apify. Quem comentou fica de fora: o InstaVisão só guarda o
     texto, as curtidas e a data."""
     return {"postUrl": url_post, "id": str(no.get("pk") or no.get("id")), "text": no.get("text"),
             "likesCount": no.get("comment_like_count"), "timestamp": _iso(no.get("created_at")),

@@ -1,4 +1,4 @@
-"""O gabarito: a prova do radar com casos reais, como pede o enova IA.
+"""O gabarito: a prova do InstaVisão com casos reais, como pede o enova IA.
 
 O autor marca a resposta certa de cada caso na planilha (DemoDay/gabarito/Gabarito_Radar_v0.xlsx, aba Casos) ANTES
 de ver o que a IA respondeu. `rodar` passa cada caso pela mesma análise das menções (`mencoes.analisar_um`), num

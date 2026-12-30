@@ -7,7 +7,7 @@ de contas trazia aos montes (ela mostra só 5 contas por termo, sem os seguidore
 de fora as contas já conhecidas, lojas e órgãos públicos, as da Energisa e as de cidades homônimas de fora do TO.
 Os posts sobre energia que aparecem na busca já entram nas menções (busca_posts.ingerir).
 
-Entram na fila também as contas que o radar já conhecia de nome (contas parecidas, buscas antigas) com cara de
+Entram na fila também as contas que o InstaVisão já conhecia de nome (contas parecidas, buscas antigas) com cara de
 página local e nome de cidade do TO. Depois de lidas, as contas vão para a IA. As que ela classificar como fofoca
 do TO passam a ser vigiadas, e os portais e páginas de cidade com nota A/B também. Tudo é retomável: termos feitos
 ficam em `buscas`, a fila em `tarefas`.
@@ -221,7 +221,7 @@ def _ja_lida(con, username: str) -> bool:
 
 
 def enfileirar_conhecidas(con, municipios) -> int:
-    """Contas que o radar já tem (só de nome, ou lidas e nunca classificadas) com cara de página local e nome de
+    """Contas que o InstaVisão já tem (só de nome, ou lidas e nunca classificadas) com cara de página local e nome de
     cidade do TO. As já lidas entram como feitas: vão direto para a IA, sem leitura."""
     nomes = {}
     for username, nome in con.execute(

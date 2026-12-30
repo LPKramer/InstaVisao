@@ -1,5 +1,5 @@
-"""As rádios do Tocantins: as contas de emissora, programa e radialista que entram na base para o radar transcrever os
-vídeos que elas postam (transcricao.py). O radar não grava sinal ao vivo.
+"""As rádios do Tocantins: as contas de emissora, programa e radialista que entram na base para o InstaVisão transcrever os
+vídeos que elas postam (transcricao.py). O InstaVisão não grava sinal ao vivo.
 
 1. Candidatas: as contas da base com cara de rádio (nome, @ ou bio com "rádio", "FM", "radialista"...) ou do tipo
    jornalista_radialista, e as que a busca do Instagram acha para:

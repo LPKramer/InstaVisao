@@ -10,7 +10,7 @@ AGORA = datetime(2026, 11, 9, 12, tzinfo=timezone.utc)
 
 
 def no_comentario(pk, texto, curtidas=0, horas_atras=2):
-    """Comentário como o site manda (XIGComment), com o autor, que o radar descarta."""
+    """Comentário como o site manda (XIGComment), com o autor, que o InstaVisão descarta."""
     return {"__typename": "XIGComment", "pk": str(pk), "id": str(pk), "text": texto, "comment_like_count": curtidas,
             "created_at": int((AGORA - timedelta(hours=horas_atras)).timestamp()), "child_comment_count": 0,
             "user": {"username": f"pessoa{pk}", "pk": "99"}}
@@ -215,4 +215,4 @@ def test_coleta_pela_fila_grava_sem_autor(con, municipios, tmp_path):
     assert tuple(linha) == (2, 3)
     colunas = {l[1] for l in con.execute("PRAGMA table_info(comentarios)")}
     assert not colunas & {"username", "autor", "usuario"}
-    assert db  # o banco de teste é o mesmo do radar
+    assert db  # o banco de teste é o mesmo do InstaVisão

@@ -29,7 +29,7 @@ $ramo = git -C $Pasta branch --show-current
 if ($ramo -ne 'gh-pages') { Parar "a pasta $Pasta está no ramo '$ramo', e o site fica no gh-pages." }
 
 $inicio = Get-Date
-# O site só leva as capas já baixadas, e quem baixa é o painel aberto ou o `radar capas`: sem isso, os posts novos saem
+# O site só leva as capas já baixadas, e quem baixa é o painel aberto ou o comando `capas`: sem isso, os posts novos saem
 # sem imagem. Grátis (direto da rede de distribuição do Instagram); se falhar, o site sai com as que já estão no PC.
 "$(Get-Date -Format 'HH:mm') Baixando as capas que faltam..."
 & $python -m instavisao capas

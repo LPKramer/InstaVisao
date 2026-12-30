@@ -9,7 +9,7 @@
 # A tarefa roda com você logado no Windows, porque o Edge precisa da área de trabalho. Se o PC estiver desligado ou sem
 # ninguém logado na hora, a volta roda assim que possível; se a anterior ainda estiver rodando, a nova não abre.
 # No fim de cada volta, o vigiar.ps1 publica o site; o limite da tarefa tem 2 h além do da volta para isso caber.
-# A segunda tarefa, "Radar - radio", roda o transcrever.ps1 todo dia às 05:50 (-Radio muda a hora), até 10 min antes
+# A segunda tarefa, "InstaVisão - radio", roda o transcrever.ps1 todo dia às 05:50 (-Radio muda a hora), até 10 min antes
 # do dia seguinte: grava os jornais da manhã das rádios ao vivo (6h às 9h) e transcreve o dia todo. Ela acorda o PC
 # da suspensão; desligado, o PC perde o ao vivo do dia (o sinal não volta) e a tarefa roda quando ele ligar.
 # -SemRadio cria ou atualiza só a vigia.
@@ -19,8 +19,8 @@ param([string[]]$Horarios = @('07:00', '19:00'), [double]$LimiteHoras = 6, [stri
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-$nome = 'Radar - vigia'
-$nomeRadio = 'Radar - radio'
+$nome = 'InstaVisão - vigia'
+$nomeRadio = 'InstaVisão - radio'
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
 
 function Mostrar-Estado {
@@ -70,7 +70,7 @@ $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances I
     -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours ($LimiteHoras + 2))
 $usuario = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $nome -Action $acao -Trigger $gatilhos -Settings $ajustes -Principal $usuario `
-    -Description 'Radar de Reputação: uma volta da vigia por todas as páginas monitoradas (vigiar.ps1 -Volta).' `
+    -Description 'InstaVisão: uma volta da vigia por todas as páginas monitoradas (vigiar.ps1 -Volta).' `
     -Force | Out-Null
 if (-not $SemRadio) {
     $ate = ([datetime]::ParseExact($Radio, 'HH:mm', $null)).AddMinutes(-10).ToString('HH:mm')
@@ -80,7 +80,7 @@ if (-not $SemRadio) {
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 24)
     Register-ScheduledTask -TaskName $nomeRadio -Action $acaoRadio -Trigger (New-ScheduledTaskTrigger -Daily -At $Radio) `
         -Settings $ajustesRadio -Principal $usuario -Force `
-        -Description 'Radar de Reputação: grava as rádios ao vivo (6h às 9h) e transcreve as rádios (transcrever.ps1).' |
+        -Description 'InstaVisão: grava as rádios ao vivo (6h às 9h) e transcreve as rádios (transcrever.ps1).' |
         Out-Null
 }
 Mostrar-Estado

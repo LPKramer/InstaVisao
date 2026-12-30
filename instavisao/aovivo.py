@@ -1,4 +1,4 @@
-"""As rádios ao vivo: o radar grava o sinal pela internet no horário dos jornais da manhã (instavisao/dados/radios_ao_vivo.csv,
+"""As rádios ao vivo: o InstaVisão grava o sinal pela internet no horário dos jornais da manhã (instavisao/dados/radios_ao_vivo.csv,
 das 6h às 9h de Tocantins), em blocos de 30 minutos, e cada bloco entra na fila da transcrição (transcricao.py), como
 os vídeos. A fala que toca em energia vai para a análise, com a rádio, a cidade e o horário; a menção negativa vira
 alerta e a consolidação (fatos.py) junta a mesma notícia de rádio, site e Instagram.

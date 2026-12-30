@@ -1,4 +1,4 @@
-// Painel do radar. Sem framework: o servidor (instavisao/painel.py) entrega JSON e as capas; aqui só montamos a tela.
+// Painel do InstaVisão. Sem framework: o servidor (instavisao/painel.py) entrega JSON e as capas; aqui só montamos a tela.
 
 const ROT = {
   tema: {
@@ -663,7 +663,7 @@ addEventListener('popstate', sincronizar)
 
 function erroHTML(erro) {
   return erro?.status === 404
-    ? '<div class="erro"><b>Não encontrado</b>Esse item não está no banco do radar.</div>'
+    ? '<div class="erro"><b>Não encontrado</b>Esse item não está no banco do InstaVisão.</div>'
     : `<div class="erro"><b>Sem resposta</b>${SEM_RESPOSTA}</div>`
 }
 
@@ -694,7 +694,7 @@ function esqueletoPagina() {
 }
 
 async function paginaInicio(pronto) {
-  document.title = 'Radar Energisa'
+  document.title = 'InstaVisão'
   conteudo.innerHTML = esqueletoInicio()
   const dados = await api('inicio')
   if (!pronto()) return
@@ -779,7 +779,7 @@ async function paginaVer(id, params, pronto) {
   const consulta = new URLSearchParams(params)
   const dados = await api(`linha/${enc(id)}?${consulta}`)
   if (!pronto()) return
-  document.title = `${dados.titulo} · Radar`
+  document.title = `${dados.titulo} · InstaVisão`
   const formato = dados.formato === 'top10' ? 'post' : dados.formato
   const total = dados.itens.length
   const semFiltro = dados.filtros?.dias == null && !dados.filtros?.sentimento
@@ -810,7 +810,7 @@ async function paginaContas(params, pronto) {
   const consulta = (pagina) => `contas?tipo=${enc(tipo)}&ordem=${enc(ordem)}&pagina=${pagina}`
   const dados = await api(consulta(0))
   if (!pronto()) return
-  document.title = 'Contas · Radar'
+  document.title = 'Contas · InstaVisão'
   const opcoes = [['', 'Todas'], ...dados.tipos.map((t) => [t === 'influenciador_local' ? 'influenciador' : t, ROT.tipo[t] || t])]
   conteudo.innerHTML = `<div class="pagina">
     <div class="pagina-cabeca"><h1 class="pagina-titulo">Contas</h1></div>
@@ -825,7 +825,7 @@ async function paginaConta(username, pronto) {
   conteudo.innerHTML = esqueletoPagina()
   const c = await api('conta/' + enc(username))
   if (!pronto()) return
-  document.title = `@${c.username} · Radar`
+  document.title = `@${c.username} · InstaVisão`
   const foto = c.foto ? `<img src="${urlFoto(c.username)}" alt="" data-cai>` : ''
   const fatos = [
     `<span><b>${inteiro(c.mencoes || 0)}</b>${plural(c.mencoes || 0, 'menção', 'menções')} à Energisa</span>`,
@@ -915,7 +915,7 @@ async function paginaSetores(params, pronto) {
   for (const chave of ['dias', 'sentimento']) if (params.get(chave)) consulta.set(chave, params.get(chave))
   const dados = await api('setores?' + consulta)
   if (!pronto()) return
-  document.title = 'Setores · Radar'
+  document.title = 'Setores · InstaVisão'
   const dias = dados.dias == null ? 'todos' : String(dados.dias)
   const filtros = chips('dias', DIAS_MENCOES, dias) + chips('sentimento', SENTIMENTOS, dados.sentimento || '', COR)
   const fileiras = dados.setores.map((s) => linhaHTML({ id: `setor-${s.id}`, titulo: s.titulo, formato: 'mencao', itens: s.itens, verTudo: Boolean(s.id) })).join('')
@@ -1142,7 +1142,7 @@ async function paginaMapa(params, pronto) {
   for (const chave of ['dias', 'sentimento']) if (params.get(chave)) consulta.set(chave, params.get(chave))
   const [base, dados] = await Promise.all([mapaBase(), api('mapa?' + consulta)])
   if (!pronto()) return
-  document.title = 'Mapa · Radar'
+  document.title = 'Mapa · InstaVisão'
   const nomes = new Map(base.municipios.map((m) => [m.id, m.nome]))
   const porId = new Map(dados.municipios.map((m) => [m.id, m.n]))
   const maximo = Math.max(1, ...dados.municipios.map((m) => m.n))
@@ -1187,7 +1187,7 @@ async function paginaMunicipio(id, pronto) {
   conteudo.innerHTML = esqueletoPagina()
   const d = await api('municipio/' + enc(id))
   if (!pronto()) return
-  document.title = `${d.nome} · Radar`
+  document.title = `${d.nome} · InstaVisão`
   const fatos = [
     d.populacao ? `<span><b>${compacto(d.populacao)}</b>habitantes</span>` : '',
     `<span><b>${inteiro(d.mencoes)}</b>${plural(d.mencoes, 'menção', 'menções')} à Energisa</span>`,
@@ -1207,7 +1207,7 @@ async function paginaMunicipio(id, pronto) {
 
 async function paginaBusca(params, pronto) {
   const q = params.get('q') || ''
-  document.title = q ? `${q} · Radar` : 'Busca · Radar'
+  document.title = q ? `${q} · InstaVisão` : 'Busca · InstaVisão'
   // A página fica de pé enquanto se digita: só os resultados mudam, e o campo não perde o foco.
   let pagina = conteudo.querySelector('.pagina-busca')
   if (!pagina) {
@@ -1319,7 +1319,7 @@ async function atualizarStatus() {
       if (botaoNovidades.hidden || botaoNovidades.textContent !== texto) {
         botaoNovidades.textContent = texto
         botaoNovidades.hidden = false
-        anuncio.textContent = `${texto} no radar`
+        anuncio.textContent = `${texto} no InstaVisão`
       }
     }
   } catch {

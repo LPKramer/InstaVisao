@@ -1,4 +1,4 @@
-"""Os vídeos das rádios (radios.py) viram texto no próprio PC, para o radar saber o que foi dito no ar.
+"""Os vídeos das rádios (radios.py) viram texto no próprio PC, para o InstaVisão saber o que foi dito no ar.
 
 A vigilância põe na fila (tabela transcricoes) os vídeos novos das contas da lista radios_to, com o endereço da faixa
 de áudio que a própria grade do perfil traz: nenhuma leitura a mais. Daí em diante, num processo à parte

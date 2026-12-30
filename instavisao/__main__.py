@@ -1,4 +1,4 @@
-"""CLI do radar. Rode `python -m instavisao --help` para ver os comandos."""
+"""CLI do InstaVisão. Rode `python -m instavisao --help` para ver os comandos."""
 import math
 import sys
 from collections import Counter
@@ -17,7 +17,7 @@ for _fluxo in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
-app = typer.Typer(help="Radar de reputação Energisa — banco de contas do Instagram (Tocantins).",
+app = typer.Typer(help="InstaVisão — banco de contas do Instagram (Tocantins).",
                   no_args_is_help=True, add_completion=False)
 
 
@@ -383,7 +383,7 @@ def testar_ia():
         typer.echo(f"A rede está ok, mas a DeepSeek recusou a chave ({e.status_code}). Confira DEEPSEEK_API_KEY no "
                    ".env.", err=True)
         raise typer.Exit(1)
-    typer.echo(f"DeepSeek ok. Modelos: {', '.join(modelos)}. Modelo usado pelo radar: {config.MODELO}.")
+    typer.echo(f"DeepSeek ok. Modelos: {', '.join(modelos)}. Modelo usado pelo InstaVisão: {config.MODELO}.")
 
 
 def _com_deepseek(tarefa) -> None:
@@ -797,7 +797,7 @@ def radios_propor(descobrir: bool = typer.Option(False, "--descobrir", help="Bus
                                                               "vigilância)."),
                   dry_run: bool = typer.Option(False, "--dry-run", help="Só conta as candidatas.")):
     """Rádios do TO: levanta as contas de emissora, programa e radialista, a DeepSeek classifica, e grava a planilha
-    data/radios_propostas.xlsx para o usuário marcar a coluna "aprovar". Depois: radar radios-aprovar --planilha."""
+    data/radios_propostas.xlsx para o usuário marcar a coluna "aprovar". Depois: radios-aprovar --planilha."""
     from . import radios
 
     con = db.conectar()
@@ -1311,9 +1311,9 @@ def percepcao_coletar(fonte: str = typer.Option("todas", help="imprensa, bases (
 
 
 @app.command("percepcao-perfis")
-def percepcao_perfis(minimo: int = typer.Option(1, help="Menções sobre energia no radar ao vivo para entrar."),
+def percepcao_perfis(minimo: int = typer.Option(1, help="Menções sobre energia no InstaVisão ao vivo para entrar."),
                      dry_run: bool = typer.Option(False, "--dry-run", help="Só mostra a escolha e a previsão.")):
-    """Amplia a amostra do histórico do Instagram com os perfis monitorados que têm menção sobre energia no radar ao
+    """Amplia a amostra do histórico do Instagram com os perfis monitorados que têm menção sobre energia no InstaVisão ao
     vivo (data/percepcao/perfis_instagram.txt, do que tem mais menções para o que tem menos). As janelas das 10:00 e
     das 22:00 leem nessa ordem, dentro das leituras que sobram das voltas."""
     from . import percepcao
@@ -1331,7 +1331,7 @@ def percepcao_perfis(minimo: int = typer.Option(1, help="Menções sobre energia
 @app.command("percepcao-analisar")
 def percepcao_analisar(teto: float = typer.Option(5.0, help="Teto de gasto na DeepSeek (US$); acima, nem começa."),
                        dry_run: bool = typer.Option(False, "--dry-run", help="Só conta as matérias e o custo.")):
-    """Analisa as matérias do passado com a régua do radar (mencoes.py e o CENA) e junta a mesma notícia, no banco do
+    """Analisa as matérias do passado com a régua do InstaVisão (mencoes.py e o CENA) e junta a mesma notícia, no banco do
     levantamento. ~US$ 0,001 por matéria."""
     from . import classificacao_deepseek as ds, mencoes, noticias, percepcao
 
@@ -1353,7 +1353,7 @@ def percepcao_analisar(teto: float = typer.Option(5.0, help="Teto de gasto na De
 @app.command("percepcao-relatorio")
 def percepcao_relatorio():
     """Junta as lentes da percepção em data/percepcao/percepcao_3anos.xlsx e .json: a série por trimestre, os números
-    por ano (IASC e Reclame Aqui), os municípios, a linha do tempo e o retrato atual do radar."""
+    por ano (IASC e Reclame Aqui), os municípios, a linha do tempo e o retrato atual do InstaVisão."""
     from . import percepcao
 
     r = percepcao.indicadores(percepcao.abrir())

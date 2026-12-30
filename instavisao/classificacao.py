@@ -15,7 +15,7 @@ TIPOS = [
 ABRANGENCIAS = ["municipal", "regional", "estadual", "nacional", "indefinida"]
 
 # Relevante = publica notícia local, qualquer que seja o tipo, e a IA apontou um município do Tocantins (ou
-# cobertura estadual). Uma página de fofoca de celebridades nacionais ou um portal de outro estado não serve ao radar.
+# cobertura estadual). Uma página de fofoca de celebridades nacionais ou um portal de outro estado não serve ao InstaVisão.
 SQL_RELEVANTE = ("k.tipo != 'irrelevante' AND k.publica_noticias_locais = 1 AND (k.abrangencia = 'estadual' "
                  "OR EXISTS (SELECT 1 FROM conta_municipio cm WHERE cm.rede = k.rede AND cm.username = k.username "
                  "AND cm.fonte = 'ia'))")

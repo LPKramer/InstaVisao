@@ -266,7 +266,7 @@ CREATE TABLE IF NOT EXISTS investigacoes (
     PRIMARY KEY (rede, username)
 );
 
--- Só o texto: o autor de um comentário é pessoa comum e não interessa ao radar.
+-- Só o texto: o autor de um comentário é pessoa comum e não interessa ao InstaVisão.
 CREATE TABLE IF NOT EXISTS comentarios (
     rede           TEXT NOT NULL,
     comentario_id  TEXT NOT NULL,

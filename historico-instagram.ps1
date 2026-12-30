@@ -2,7 +2,7 @@
 # dez do começo e os de percepcao-perfis) são lidos para trás até out/2023 pelas contas do navegador, no ritmo das
 # voltas, até 20 min antes da próxima volta (06:40 ou 18:40) e dentro das leituras que a próxima volta não vai usar.
 # Espera a volta liberar todas as contas (até $Esperar min). Cada vez continua a fila; com todos lidos, termina na hora.
-# A tarefa "Radar - historico instagram" roda este script às 10:00 e às 22:00, depois das voltas das 07:00 e 19:00.
+# A tarefa "InstaVisão - historico instagram" roda este script às 10:00 e às 22:00, depois das voltas das 07:00 e 19:00.
 # Uso à mão: powershell -ExecutionPolicy Bypass -File .\historico-instagram.ps1
 # Para parar: python -m instavisao vigiar --parar (para também a vigia, se estiver rodando).
 param([double]$Esperar = 90)

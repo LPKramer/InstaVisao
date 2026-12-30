@@ -1,5 +1,5 @@
 """Interações estimadas dos stories. O Instagram só mostra as curtidas e as respostas de um story ao dono da conta, então
-o radar estima pelo que a mesma conta costuma ter no feed na mesma época:
+o InstaVisão estima pelo que a mesma conta costuma ter no feed na mesma época:
 
 - interpola: a mediana das interações (curtidas + comentários) dos posts de feed da conta mais próximos do story no
   tempo, antes ou depois dele. A mediana deixa de fora o post viral isolado;
