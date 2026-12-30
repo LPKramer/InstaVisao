@@ -3,8 +3,10 @@
 # Para parar: Ctrl+C nesta janela, ou em outra: python -m instavisao vigiar --parar
 # -Contas conta2,conta3 limita às contas dadas (sem ela: todas as logadas, e as novas entram sozinhas).
 # -Volta faz uma volta só: passa uma vez por todas as páginas e termina (-Horas vira o limite). É o que o agendar.ps1
-# roda duas vezes por dia. No fim da volta, publica o site no GitHub Pages (publicar-site.ps1); -SemSite pula isso.
-param([double]$Horas = 24, [string]$Contas = '', [switch]$Volta, [switch]$SemSite)
+# roda duas vezes por dia, com esta janela escondida (acompanhe por data\vigia.log). No fim da volta, exporta a base para
+# o OneDrive da empresa e publica o site no GitHub Pages (publicar-site.ps1); -SemSite pula o site.
+# -Assumir coleta neste computador mesmo que outro tenha coletado nas últimas 24 h (só depois de desligar o de lá).
+param([double]$Horas = 24, [string]$Contas = '', [switch]$Volta, [switch]$SemSite, [switch]$Assumir)
 
 Set-Location $PSScriptRoot
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -32,14 +34,22 @@ Registrar "=== $quando vigia$(if ($Volta) { ' (volta)' } else { " por $Horas h" 
 $extra = @()
 if ($Contas) { $extra += @('--contas', $Contas) }
 if ($Volta) { $extra += '--volta' }
+if ($Assumir) { $extra += '--assumir' }
 & (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m instavisao vigiar --horas $Horas @extra 2>&1 | ForEach-Object {
     Registrar "$_"
 }
+# Código 3: outro computador está coletando. Nada a exportar nem a publicar daqui.
+if ($LASTEXITCODE -eq 3) { exit 3 }
 
 # As menções novas que citam a Energisa ganham a nota do CENA (cena.py; DeepSeek, centavos) e a planilha
 # data/export/cena.xlsx é refeita.
 if ($Volta) {
     & (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m instavisao cena 2>&1 | ForEach-Object { Registrar "$_" }
+}
+
+# A base para o Radar Reputação, a planilha e a cópia do dia, no OneDrive da empresa. Se falhar, o site sai mesmo assim.
+if ($Volta) {
+    & (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m instavisao exportar-onedrive 2>&1 | ForEach-Object { Registrar "$_" }
 }
 
 # O site sai com o que a volta recolheu. O publicar-site.ps1 só faz o push se o site sair inteiro.

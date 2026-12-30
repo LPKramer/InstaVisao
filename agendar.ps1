@@ -8,7 +8,9 @@
 #   powershell -ExecutionPolicy Bypass -File .\agendar.ps1 -Ligar                   religa
 # A tarefa roda com você logado no Windows, porque o Edge precisa da área de trabalho. Se o PC estiver desligado ou sem
 # ninguém logado na hora, a volta roda assim que possível; se a anterior ainda estiver rodando, a nova não abre.
-# No fim de cada volta, o vigiar.ps1 publica o site; o limite da tarefa tem 2 h além do da volta para isso caber.
+# As duas tarefas rodam com a janela escondida, e o Edge da coleta abre fora da tela (RADAR_NAV_JANELA no .env): o que
+# está acontecendo fica em data\vigia.log e data\transcricao.log.
+# No fim de cada volta, o vigiar.ps1 exporta a base para o OneDrive e publica o site; o limite da tarefa tem 2 h além do da volta para isso caber.
 # A segunda tarefa, "InstaVisão - radio", roda o transcrever.ps1 todo dia às 05:50 (-Radio muda a hora), até 10 min antes
 # do dia seguinte: grava os jornais da manhã das rádios ao vivo (6h às 9h) e transcreve o dia todo. Ela acorda o PC
 # da suspensão; desligado, o PC perde o ao vivo do dia (o sinal não volta) e a tarefa roda quando ele ligar.
@@ -42,6 +44,7 @@ function Mostrar-Estado {
 }
 
 if ($Estado) { Mostrar-Estado; exit }
+if (-not (Test-Path $python)) { throw 'Falta instalar neste computador: rode antes o instalar.ps1.' }
 if ($Desligar) {
     Disable-ScheduledTask -TaskName $nome | Out-Null
     & $python -m instavisao vigiar --parar
@@ -64,7 +67,7 @@ if ($Ligar) {
 
 # O caminho com espaço ("Inova IA") quebra o -File: a pasta de trabalho é a do projeto e o .ps1 vai relativo.
 $acao = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $PSScriptRoot `
-    -Argument "-NoProfile -ExecutionPolicy Bypass -File vigiar.ps1 -Volta -Horas $LimiteHoras"
+    -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File vigiar.ps1 -Volta -Horas $LimiteHoras"
 $gatilhos = @($Horarios | ForEach-Object { New-ScheduledTaskTrigger -Daily -At $_ })
 $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -AllowStartIfOnBatteries `
     -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours ($LimiteHoras + 2))
@@ -72,10 +75,17 @@ $usuario = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -L
 Register-ScheduledTask -TaskName $nome -Action $acao -Trigger $gatilhos -Settings $ajustes -Principal $usuario `
     -Description 'InstaVisão: uma volta da vigia por todas as páginas monitoradas (vigiar.ps1 -Volta).' `
     -Force | Out-Null
+# As tarefas com o nome antigo do projeto dariam duas voltas ao mesmo tempo.
+foreach ($antiga in 'Radar - vigia', 'Radar - radio') {
+    if (Get-ScheduledTask -TaskName $antiga -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $antiga -Confirm:$false
+        "Tarefa antiga '$antiga' removida."
+    }
+}
 if (-not $SemRadio) {
     $ate = ([datetime]::ParseExact($Radio, 'HH:mm', $null)).AddMinutes(-10).ToString('HH:mm')
     $acaoRadio = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $PSScriptRoot `
-        -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File transcrever.ps1 -Ate $ate"
+        -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File transcrever.ps1 -Ate $ate"
     $ajustesRadio = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -WakeToRun `
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 24)
     Register-ScheduledTask -TaskName $nomeRadio -Action $acaoRadio -Trigger (New-ScheduledTaskTrigger -Daily -At $Radio) `

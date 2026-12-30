@@ -1224,7 +1224,7 @@ def capas(limite: int = typer.Option(2000, help="Máximo de imagens nesta rodada
 @app.command()
 def site(saida: Path = typer.Option(Path("site"), help="Pasta do site (padrão: site/)."),
          sem_ia: bool = typer.Option(False, "--sem-ia", help="Não consolida as notícias antes (sem DeepSeek).")):
-    """Grava o painel completo sem servidor, para o GitHub Pages (https://lpkramer.github.io/RadarRep/): a resposta
+    """Grava o painel completo sem servidor, para o GitHub Pages (https://lpkramer.github.io/InstaVisao/): a resposta
     da API a cada pedido das telas, com as capas, as fotos e a mídia dos stories já baixadas. Ao publicar, tudo o que
     o painel mostra fica público. Antes, consolida as notícias (a mesma notícia, com a DeepSeek: centavos), para cada
     notícia sair num cartão só; fora isso, só lê o banco e a pasta de dados. Para gerar e publicar de uma vez, use o
