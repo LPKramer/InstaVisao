@@ -105,11 +105,13 @@ h1, h2, h3, p { margin: 0; }
   padding-left: 12px;
   border-left: 1px solid rgb(255 255 255 / 0.28);
   font: 700 15px/1 var(--fonte-titulo);
-  letter-spacing: 0.24em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--texto);
 }
-.menu { display: flex; align-items: center; gap: clamp(14px, 1.7vw, 24px); min-width: 0; }
+/* Sem espaço, o menu rola na própria faixa, em vez de passar por cima da busca. */
+.menu { display: flex; align-items: center; gap: clamp(12px, 1.5vw, 24px); min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.menu::-webkit-scrollbar { display: none; }
 .menu a {
   position: relative;
   padding: 8px 0;
@@ -135,7 +137,7 @@ h1, h2, h3, p { margin: 0; }
 .menu a[aria-current="page"] { color: var(--texto); font-weight: 600; }
 .menu a[aria-current="page"]::after { transform: none; }
 .menu .so-celular { display: none; }
-.ferramentas { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+.ferramentas { flex: none; margin-left: auto; display: flex; align-items: center; gap: 16px; }
 .campo-busca {
   width: 210px;
   height: 36px;
@@ -798,15 +800,20 @@ g.ponto:hover circle, g.ponto.ativo circle { stroke: var(--quente); stroke-width
 @keyframes brilhar { to { background-position: -150% 0; } }
 
 /* ---------- Telas menores ---------- */
-@media (max-width: 1080px) {
-  .campo-busca { width: 160px; }
+@media (max-width: 1420px) {
+  .topo { gap: 22px; }
+  .menu a { font-size: 14px; }
+  .campo-busca { width: 120px; }
   .campo-busca:focus { width: 200px; }
+  .ao-vivo { letter-spacing: 0.06em; }
+}
+@media (max-width: 1140px) and (min-width: 861px) {
+  .marca span { display: none; }
 }
 @media (max-width: 860px) {
   .topo { flex-wrap: wrap; height: auto; padding-top: 12px; padding-bottom: 4px; row-gap: 2px; background-color: rgb(var(--fundo-rgb) / 0.5); }
   .marca img { height: 28px; }
-  .menu { order: 3; width: calc(100% + 2 * var(--margem)); margin: 0 calc(var(--margem) * -1); padding: 0 var(--margem); overflow-x: auto; scrollbar-width: none; gap: 20px; }
-  .menu::-webkit-scrollbar { display: none; }
+  .menu { order: 3; width: calc(100% + 2 * var(--margem)); margin: 0 calc(var(--margem) * -1); padding: 0 var(--margem); gap: 20px; }
   .menu a { padding: 10px 0 12px; }
   .menu a::after { bottom: 4px; }
   .menu .so-celular { display: inline; }

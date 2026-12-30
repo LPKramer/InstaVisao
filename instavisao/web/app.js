@@ -1304,9 +1304,9 @@ async function atualizarStatus() {
   if (document.hidden) return
   try {
     const s = await api('status' + (ultimoId ? `?apos=${ultimoId}` : ''))
-    if (s.estatico) { // site sem servidor: os dados são do momento em que ele foi gerado
+    if (s.estatico) { // site sem servidor: vale a última coleta, e não o momento em que ele foi gerado
       aoVivo.dataset.estado = 'parado'
-      aoVivo.textContent = `Dados até ${fmtDia.format(new Date(s.agora + 'Z')).replace('.', '')}`
+      aoVivo.textContent = `Dados até ${fmtDia.format(new Date(s.coletadoEm || s.agora + 'Z')).replace('.', '')}`
       return
     }
     if (ultimoId == null) ultimoId = s.ultimoId
