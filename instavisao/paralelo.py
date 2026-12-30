@@ -93,14 +93,14 @@ def processar(con, coletor, rodada: str, tarefa: str, conta: str, aviso=print) -
     return resumo
 
 
-def trabalhador(conta: str, tarefa: str, rodada: str, caminho_banco: str, visivel: bool) -> dict:
+def trabalhador(conta: str, tarefa: str, rodada: str, caminho_banco: str, janela: str) -> dict:
     """Roda num processo próprio: abre o Edge da conta e processa a fila. Devolve um resumo, mesmo se parar."""
     from . import navegador
 
     con = db.conectar(caminho_banco)
     resumo = Counter()
     try:
-        with navegador.abrir(visivel, conta=conta) as coletor:
+        with navegador.abrir(janela, conta=conta) as coletor:
             resumo = processar(con, coletor, rodada, tarefa, conta)
             return {"conta": conta, **resumo}
     except (navegador.ColetaInterrompida, navegador.SemLogin) as erro:
@@ -110,7 +110,7 @@ def trabalhador(conta: str, tarefa: str, rodada: str, caminho_banco: str, visive
 
 
 def executar(tarefa: str, contas: list[str], usernames: list[str], aviso=print,
-             visivel: bool = config.NAV_VISIVEL) -> list[dict]:
+             janela: str = config.NAV_JANELA) -> list[dict]:
     """Prepara a fila e solta um trabalhador por conta do Instagram, em paralelo."""
     if tarefa not in TAREFAS:
         raise ValueError(f"tarefa desconhecida: {tarefa}")
@@ -123,7 +123,7 @@ def executar(tarefa: str, contas: list[str], usernames: list[str], aviso=print,
         return []
     resultados = []
     with ProcessPoolExecutor(max_workers=len(contas)) as executor:
-        futuros = [executor.submit(trabalhador, conta, tarefa, rodada, str(config.DB_PATH), visivel)
+        futuros = [executor.submit(trabalhador, conta, tarefa, rodada, str(config.DB_PATH), janela)
                    for conta in contas]
         for futuro in as_completed(futuros):
             resultado = futuro.result()

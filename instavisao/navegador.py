@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
-from . import capas, config, perfis
+from . import capas, config, janelas, perfis
 
 BASE = "https://www.instagram.com"
 ALFABETO_SHORTCODE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -704,8 +704,8 @@ class PaginaInstagram:
     """O Edge instalado, controlado pelo Playwright, com o perfil do navegador (e a sessão do Instagram) em
     data/navegador/perfil. Abre as páginas e lê as respostas que o site recebe."""
 
-    def __init__(self, visivel: bool = True, pasta: Path = PASTA_PERFIL):
-        self.visivel = visivel
+    def __init__(self, janela: str = "visivel", pasta: Path = PASTA_PERFIL):
+        self.janela = janela
         self.pasta = pasta
         self.capturas: list[tuple[int, object]] = []
         self.stories_marcados_como_vistos = 0
@@ -715,12 +715,11 @@ class PaginaInstagram:
 
         self.pasta.mkdir(parents=True, exist_ok=True)
         self._playwright = sync_playwright().start()
-        self.contexto = self._playwright.chromium.launch_persistent_context(
-            str(self.pasta), channel="msedge", headless=not self.visivel, locale="pt-BR",
-            viewport={"width": 1280, "height": 900})
-        self.pagina = self.contexto.pages[0] if self.contexto.pages else self.contexto.new_page()
-        self.pagina.on("response", self._registrar)
-        self.pagina.goto(BASE + "/", wait_until="domcontentloaded")
+        with janelas.sem_tomar_o_foco(self.janela):
+            self.contexto = janelas.abrir_edge(self._playwright, self.pasta, self.janela)
+            self.pagina = self.contexto.pages[0] if self.contexto.pages else self.contexto.new_page()
+            self.pagina.on("response", self._registrar)
+            self.pagina.goto(BASE + "/", wait_until="domcontentloaded")
         return self
 
     def __exit__(self, *_):
@@ -912,7 +911,7 @@ class PaginaInstagram:
 
 
 @contextmanager
-def abrir(visivel: bool = config.NAV_VISIVEL, conta: str = CONTA_PRINCIPAL, dormir=time.sleep,
+def abrir(janela: str = config.NAV_JANELA, conta: str = CONTA_PRINCIPAL, dormir=time.sleep,
           uniforme: bool = False, por_hora: float | None = None):
     """Navegador logado na conta pedida, pronto para coletar. `dormir` faz as pausas do ritmo (a vigilância passa
     uma que acorda quando pedem para parar); `uniforme` espalha as leituras pelo dia ou, com `por_hora` (a volta), as
@@ -922,7 +921,7 @@ def abrir(visivel: bool = config.NAV_VISIVEL, conta: str = CONTA_PRINCIPAL, dorm
     if motivo:
         raise ContaDesativada(f"A conta {conta!r} está desativada: {motivo}. Para voltar: "
                               f"python -m instavisao navegador-ativar {conta}")
-    with PaginaInstagram(visivel, pasta_conta(conta)) as pagina:
+    with PaginaInstagram(janela, pasta_conta(conta)) as pagina:
         if not pagina.logado():
             raise SemLogin(f"A conta {conta!r} não está logada no Instagram. Rode: "
                            f"python -m instavisao navegador-login --conta {conta}")
@@ -1003,7 +1002,8 @@ def entrar(aviso=print, espera_max: int = 3600, conta: str = CONTA_PRINCIPAL, re
 def _edge_comum(pasta: Path, url: str, espera_max: int, aviso) -> bool:
     """Abre o Edge sem automação no perfil e espera a janela fechar. False se o tempo esgotou."""
     processo = subprocess.Popen([_edge(), f"--user-data-dir={pasta}", "--no-first-run",
-                                 "--no-default-browser-check", "--disable-background-mode", url])
+                                 "--no-default-browser-check", "--disable-background-mode",
+                                 *janelas.lugar("visivel"), url])
     fim = time.monotonic() + espera_max
     while processo.poll() is None and time.monotonic() < fim:
         time.sleep(3)

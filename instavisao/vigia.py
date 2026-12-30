@@ -449,7 +449,7 @@ def parada_pedida() -> bool:
     return ARQUIVO_PARAR.exists()
 
 
-def trabalhador(conta: str, ate: str, caminho_banco: str, visivel: bool, com_ia: bool, atraso: float = 0,
+def trabalhador(conta: str, ate: str, caminho_banco: str, janela: str, com_ia: bool, atraso: float = 0,
                 volta: bool = False) -> dict:
     """Roda num processo próprio: espera a sua vez, abre o Edge da conta e vigia até `ate` (ISO, UTC) ou, na volta,
     até não sobrar página."""
@@ -476,7 +476,7 @@ def trabalhador(conta: str, ate: str, caminho_banco: str, visivel: bool, com_ia:
             ia = ds.criar_cliente()
         aviso("vigiando")
         # A volta lê num ritmo fixo; a vigilância contínua espalha o teto do dia (ver `Ritmo.intervalo_uniforme`).
-        with navegador.abrir(visivel, conta=conta, dormir=dormir_ritmo, uniforme=True,
+        with navegador.abrir(janela, conta=conta, dormir=dormir_ritmo, uniforme=True,
                              por_hora=config.VIGIA_VOLTA_POR_HORA if volta else None) as coletor:
             return {"conta": conta, **vigiar(con, coletor, conta, fim, aviso, ia, parar=parar, volta=volta)}
     except Parada:
@@ -507,7 +507,7 @@ def contas_novas(conhecidas: set[str]) -> list[str]:
             and navegador.tem_sessao(navegador.pasta_conta(c)) is True]
 
 
-def executar(contas: list[str], horas: float, com_ia: bool = True, aviso=print, visivel: bool = config.NAV_VISIVEL,
+def executar(contas: list[str], horas: float, com_ia: bool = True, aviso=print, janela: str = config.NAV_JANELA,
              procurar_novas=None, trabalhar=trabalhador, executor_cls=ProcessPoolExecutor,
              esperar_contas=time.sleep, volta: bool = False) -> list[dict]:
     """Um trabalhador por conta, entrando com ESCALONAR segundos de diferença. `procurar_novas(conhecidas)` devolve
@@ -531,7 +531,7 @@ def executar(contas: list[str], horas: float, com_ia: bool = True, aviso=print, 
             aviso(f"[{conta}] fica de fora: no máximo {MAX_CONTAS} contas ao mesmo tempo")
             return
         executor = executor_cls(max_workers=1)
-        futuro = executor.submit(trabalhar, conta, fim.isoformat(), str(config.DB_PATH), visivel, com_ia, atraso)
+        futuro = executor.submit(trabalhar, conta, fim.isoformat(), str(config.DB_PATH), janela, com_ia, atraso)
         pendentes[futuro], executores[futuro] = conta, executor
         aviso(f"[{conta}] entra na vigilância" + (f" em {atraso / 60:.0f} min" if atraso >= 60 else ""))
 

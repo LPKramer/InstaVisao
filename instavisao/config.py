@@ -51,8 +51,21 @@ ATOR_POSTS = "apify/instagram-post-scraper"
 # Instagram, sem custo, mais lento). A busca e o Google do `descobrir` continuam só na Apify.
 COLETA = os.getenv("RADAR_COLETA", "apify")
 NAVEGADOR_DIR = DATA_DIR / "navegador"
-# Janela visível por padrão: o modo invisível (headless) é mais fácil de o Instagram estranhar.
-NAV_VISIVEL = os.getenv("RADAR_NAV_VISIVEL", "1") == "1"
+JANELAS = ("fora", "visivel", "oculta")
+
+
+def modo_da_janela(ambiente=os.environ) -> str:
+    """Onde o Edge da coleta abre (janelas.py): fora da tela (o padrão), na tela ou sem janela. RADAR_NAV_VISIVEL é a
+    opção antiga: 1 mostra, 0 esconde."""
+    modo = (ambiente.get("RADAR_NAV_JANELA") or "").strip().lower()
+    if not modo:
+        return {"1": "visivel", "0": "oculta"}.get((ambiente.get("RADAR_NAV_VISIVEL") or "").strip(), "fora")
+    if modo not in JANELAS:
+        raise ValueError(f"RADAR_NAV_JANELA={modo!r} no .env: use fora, visivel ou oculta.")
+    return modo
+
+
+NAV_JANELA = modo_da_janela()
 # Ritmo das leituras pelo navegador: pausa aleatória entre leituras, pausa longa de tempos em tempos e tetos.
 NAV_PAUSA = (float(os.getenv("RADAR_NAV_PAUSA_MIN", "4")), float(os.getenv("RADAR_NAV_PAUSA_MAX", "8")))
 NAV_PAUSA_LONGA = (120.0, 240.0)

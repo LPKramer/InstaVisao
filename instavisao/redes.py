@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
-from . import config
+from . import config, janelas
 
 
 class BloqueioRede(Exception):
@@ -64,20 +64,19 @@ class PaginaRede:
     """O Edge da conta, controlado pelo Playwright, numa rede. Guarda as respostas JSON que o site recebe (graphql e
     api) e, a pedido, o JSON embutido no HTML (o Threads manda parte dos dados assim)."""
 
-    def __init__(self, rede: Rede, pasta: Path, visivel: bool = True):
-        self.rede, self.pasta, self.visivel = rede, pasta, visivel
+    def __init__(self, rede: Rede, pasta: Path, janela: str = "visivel"):
+        self.rede, self.pasta, self.janela = rede, pasta, janela
         self.capturas: list[dict] = []
 
     def __enter__(self):
         from playwright.sync_api import sync_playwright
 
         self._playwright = sync_playwright().start()
-        self.contexto = self._playwright.chromium.launch_persistent_context(
-            str(self.pasta), channel="msedge", headless=not self.visivel, locale="pt-BR",
-            viewport={"width": 1280, "height": 900})
-        self.pagina = self.contexto.pages[0] if self.contexto.pages else self.contexto.new_page()
-        self.pagina.on("response", self._registrar)
-        self.pagina.goto(self.rede.base + "/", wait_until="domcontentloaded")
+        with janelas.sem_tomar_o_foco(self.janela):
+            self.contexto = janelas.abrir_edge(self._playwright, self.pasta, self.janela)
+            self.pagina = self.contexto.pages[0] if self.contexto.pages else self.contexto.new_page()
+            self.pagina.on("response", self._registrar)
+            self.pagina.goto(self.rede.base + "/", wait_until="domcontentloaded")
         return self
 
     def __exit__(self, *_):
@@ -131,11 +130,11 @@ class PaginaRede:
         return {"url": url, "final": self.pagina.url, "capturas": self.capturas, "embutidos": self.embutidos()}
 
 
-def piloto(rede: str, pasta: Path, termo: str, perfil: str | None = None, visivel: bool = True) -> Path:
+def piloto(rede: str, pasta: Path, termo: str, perfil: str | None = None, janela: str = config.NAV_JANELA) -> Path:
     """Uma busca e, se pedido, um perfil, com tudo o que o site mandou guardado em data/raw/ (fora do git). Duas
     leituras no máximo."""
     r = REDES[rede]
-    with PaginaRede(r, pasta, visivel) as pagina:
+    with PaginaRede(r, pasta, janela) as pagina:
         if not pagina.logado():
             raise BloqueioRede(f"A conta não está logada no {r.titulo}. Rode: python -m instavisao navegador-login "
                                f"--conta <conta> --rede {rede}")

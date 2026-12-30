@@ -659,7 +659,7 @@ def _parada_nova(desde: datetime) -> bool:
         return False
 
 
-def trabalhador_instagram(conta: str, previstas: dict[str, int], ate_iso: str, caminho_banco: str, visivel: bool,
+def trabalhador_instagram(conta: str, previstas: dict[str, int], ate_iso: str, caminho_banco: str, janela: str,
                           atraso: float = 0, inicio_iso: str | None = None) -> dict:
     """Roda num processo próprio: abre o Edge da conta no ritmo das voltas e lê os perfis da fila até o prazo."""
     from . import navegador, vigia
@@ -681,7 +681,7 @@ def trabalhador_instagram(conta: str, previstas: dict[str, int], ate_iso: str, c
         if livres < 2:
             return {"conta": conta, "parou": "sem leituras livres"}
         con = db.conectar(caminho_banco)
-        with navegador.abrir(visivel, conta=conta, dormir=lambda s: vigia.cochilar(s, parar), uniforme=True,
+        with navegador.abrir(janela, conta=conta, dormir=lambda s: vigia.cochilar(s, parar), uniforme=True,
                              por_hora=POR_HORA_INSTAGRAM) as coletor:
             return {"conta": conta, **processar_instagram(con, coletor, conta, previstas, ate, aviso, parar=parar,
                                                           leituras=livres)}
@@ -729,7 +729,7 @@ def esperar_contas(espera_min: float, aviso=print, dormir=time.sleep, livres_=No
 
 def coletar_instagram(contas: list[str] | None = None, ate: datetime | None = None, aviso=print,
                       caminho: Path | None = None, principal: Path | None = None,
-                      visivel: bool = config.NAV_VISIVEL, espera_min: float = 0, dormir=time.sleep) -> list[dict]:
+                      janela: str = config.NAV_JANELA, espera_min: float = 0, dormir=time.sleep) -> list[dict]:
     """Uma janela do histórico do Instagram: os perfis que faltam, divididos entre as contas livres, até `ate` (o
     padrão é 20 min antes da próxima volta). Sem conta livre (a volta ainda roda), espera até `espera_min` minutos,
     olhando de 5 em 5. Rodar de novo continua a fila."""
@@ -760,7 +760,7 @@ def coletar_instagram(contas: list[str] | None = None, ate: datetime | None = No
     resultados, bloqueios = [], 0
     with ProcessPoolExecutor(max_workers=len(contas)) as executor:
         futuros = [executor.submit(trabalhador_instagram, conta, previstas, ate.isoformat(),
-                                   str(Path(caminho or BANCO)), visivel, i * ESCALONAR_INSTAGRAM, inicio.isoformat())
+                                   str(Path(caminho or BANCO)), janela, i * ESCALONAR_INSTAGRAM, inicio.isoformat())
                    for i, conta in enumerate(contas)]
         for futuro in as_completed(futuros):
             resultado = futuro.result()

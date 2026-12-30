@@ -49,7 +49,7 @@ def _via(via: str | None) -> str:
 
 
 @contextmanager
-def _coletor(via: str, con=None, visivel: bool = config.NAV_VISIVEL, conta: str = "principal"):
+def _coletor(via: str, con=None, janela: str = config.NAV_JANELA, conta: str = "principal"):
     """Apify ou navegador. Uma interrupção do Instagram vira uma mensagem clara; o que já foi gravado fica."""
     if via == "apify":
         yield _apify()
@@ -57,7 +57,7 @@ def _coletor(via: str, con=None, visivel: bool = config.NAV_VISIVEL, conta: str 
     from . import navegador
 
     try:
-        with navegador.abrir(visivel, conta=conta) as coletor:
+        with navegador.abrir(janela, conta=conta) as coletor:
             yield coletor
     except (navegador.ColetaInterrompida, navegador.SemLogin) as e:
         typer.echo(str(e), err=True)
@@ -1482,7 +1482,7 @@ def influentes_descobrir(orcamento: int = typer.Option(800, help="Leituras pelo 
         typer.echo(str(influentes.situacao(con, piso)))
         return
     typer.echo(f"Rodada de até {_tempo_navegador(orcamento)}.")
-    with _coletor("navegador", con, ver or config.NAV_VISIVEL) as coletor:
+    with _coletor("navegador", con, "visivel" if ver else config.NAV_JANELA) as coletor:
         resumo = influentes.rodada(con, coletor, orcamento, piso, typer.echo, tamanho, foco)
     typer.echo(str(resumo))
     typer.echo("Quando a fila acabar ou o corte parar de subir: python -m instavisao classificar e, depois, "
@@ -1583,7 +1583,7 @@ def buscar_fofoca(orcamento: int = typer.Option(3000, help="Leituras pelo navega
             typer.echo(f"IA não rodou agora ({type(e).__name__}: {e}); as contas ficam para depois.", err=True)
 
     try:
-        with navegador.abrir(ver or config.NAV_VISIVEL, conta=conta) as coletor:
+        with navegador.abrir("visivel" if ver else config.NAV_JANELA, conta=conta) as coletor:
             while True:
                 try:
                     resumo = fofoca.rodada(con, coletor, orcamento, typer.echo, None if sem_ia else classificar)
@@ -1646,7 +1646,7 @@ def buscar_posts_(conta: str = typer.Option("principal", help="Conta do navegado
     elif not so_ia:
         total = Counter()
         try:
-            with navegador.abrir(ver or config.NAV_VISIVEL, conta=conta) as coletor:
+            with navegador.abrir("visivel" if ver else config.NAV_JANELA, conta=conta) as coletor:
                 for termo in busca_posts.TERMOS:
                     resumo = busca_posts.buscar(con, coletor, termo, dias=dias)
                     total.update(resumo)
