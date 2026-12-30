@@ -39,7 +39,7 @@ export default function Layout() {
           contentStyle: { backgroundColor: c.tela },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'Radar Energisa', headerLargeTitleEnabled: true }} />
+        <Stack.Screen name="index" options={{ title: 'InstaVisão', headerLargeTitleEnabled: true }} />
         <Stack.Screen name="mencao/[id]" options={{ title: '' }} />
       </Stack>
     </>
