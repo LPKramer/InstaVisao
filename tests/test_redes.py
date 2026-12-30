@@ -3,7 +3,7 @@ os leitores de redes.py devolvem; os dados são fictícios."""
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from radar import busca_posts as bp, config, db, investigacao, mencoes, navegador as nav, redes, vigia
+from instavisao import busca_posts as bp, config, db, investigacao, mencoes, navegador as nav, redes, vigia
 
 from conftest import deepseek_falso, resposta_deepseek
 

@@ -378,7 +378,7 @@ CREATE TABLE IF NOT EXISTS cena (
     classificado_em  TEXT,
     veiculo          TEXT,                -- fatos.Veiculos: o domínio do site, ig:<conta> ou radio:<rádio>
     tier             TEXT,                -- S, 1, 2, 3, 4 ou 5
-    tier_origem      TEXT,                -- tabela (radar/dados/cena_veiculos.csv) | regra
+    tier_origem      TEXT,                -- tabela (instavisao/dados/cena_veiculos.csv) | regra
     tamanho          TEXT,                -- grande | medio | pequeno
     fala_segundos    REAL,                -- rádio: a fala sobre energia
     escena           INTEGER,

@@ -11,7 +11,7 @@ $env:PYTHONUNBUFFERED = '1'
 $host.UI.RawUI.WindowTitle = 'Radar - busca de fofoca (Ctrl+C para parar)'
 $log = Join-Path $PSScriptRoot 'data\fofoca.log'
 
-& (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m radar buscar-fofoca --conta $Conta 2>&1 | ForEach-Object {
+& (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m instavisao buscar-fofoca --conta $Conta 2>&1 | ForEach-Object {
     $linha = "$_"
     $linha
     Add-Content -Path $log -Value $linha -Encoding UTF8

@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from radar import classificacao as cl, perfis
+from instavisao import classificacao as cl, perfis
 
 from conftest import classificacao, mensagem, perfil
 

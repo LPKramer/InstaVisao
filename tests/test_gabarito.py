@@ -1,4 +1,4 @@
-from radar import gabarito
+from instavisao import gabarito
 
 
 def resposta(caso, sobre, sentimento="neutro", tema="outro", municipios=()):

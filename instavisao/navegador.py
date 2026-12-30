@@ -921,11 +921,11 @@ def abrir(visivel: bool = config.NAV_VISIVEL, conta: str = CONTA_PRINCIPAL, dorm
     motivo = desativada(conta)
     if motivo:
         raise ContaDesativada(f"A conta {conta!r} está desativada: {motivo}. Para voltar: "
-                              f"python -m radar navegador-ativar {conta}")
+                              f"python -m instavisao navegador-ativar {conta}")
     with PaginaInstagram(visivel, pasta_conta(conta)) as pagina:
         if not pagina.logado():
             raise SemLogin(f"A conta {conta!r} não está logada no Instagram. Rode: "
-                           f"python -m radar navegador-login --conta {conta}")
+                           f"python -m instavisao navegador-login --conta {conta}")
         try:
             yield Navegador(pagina, Ritmo(arquivo_leituras(conta), dormir=dormir, uniforme=uniforme,
                                           por_hora=por_hora))
@@ -1022,7 +1022,7 @@ def abrir_edge(conta: str, aviso=print, espera_max: int = 3600) -> bool:
     base = REDES["instagram" if "instagram" in redes else sorted(redes)[0]].base
     pasta = pasta_conta(conta)
     if not pasta.exists():
-        aviso(f"A conta {conta!r} não existe. Para criar: python -m radar navegador-login --conta {conta}")
+        aviso(f"A conta {conta!r} não existe. Para criar: python -m instavisao navegador-login --conta {conta}")
         return False
     if tem_sessao(pasta) is None:
         aviso(f"A conta {conta!r} está aberta em outra janela (vigilância ou busca). Pare-a antes.")

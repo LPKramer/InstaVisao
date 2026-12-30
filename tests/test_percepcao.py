@@ -8,7 +8,7 @@ import pytest
 
 from datetime import datetime, timedelta, timezone
 
-from radar import db, mencoes, noticias, paralelo, percepcao
+from instavisao import db, mencoes, noticias, paralelo, percepcao
 
 from conftest import analise, conta, deepseek_falso, post, resposta_deepseek
 

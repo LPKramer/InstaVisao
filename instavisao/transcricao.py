@@ -2,7 +2,7 @@
 
 A vigilância põe na fila (tabela transcricoes) os vídeos novos das contas da lista radios_to, com o endereço da faixa
 de áudio que a própria grade do perfil traz: nenhuma leitura a mais. Daí em diante, num processo à parte
-(python -m radar transcrever, ou transcrever.ps1):
+(python -m instavisao transcrever, ou transcrever.ps1):
 1. baixa só o áudio, direto da rede de distribuição, sem a conta do Instagram;
 2. converte para 16 kHz mono com o ffmpeg do imageio-ffmpeg (até 15 minutos) e apaga o arquivo baixado;
 3. transcreve com o faster-whisper na CPU (modelo small em int8, com detecção de voz);

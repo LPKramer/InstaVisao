@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from radar import config, db, navegador as nav, perfis, vigia
+from instavisao import config, db, navegador as nav, perfis, vigia
 
 from conftest import ApifyFalso, analise, conta, deepseek_falso, perfil, post, resposta_deepseek
 
@@ -369,7 +369,7 @@ def test_dois_trabalhadores_em_paralelo_no_mesmo_banco(municipios, tmp_path, mon
     monkeypatch.setattr(vigia, "RECALCULAR", timedelta(hours=1))
     caminho = tmp_path / "radar.db"
     base = db.conectar(caminho)
-    from radar import municipios as mun
+    from instavisao import municipios as mun
     mun.salvar(base, mun.ler_csv())
     todos = mun.carregar(base)
     paginas = [f"pagina{i}" for i in range(8)]

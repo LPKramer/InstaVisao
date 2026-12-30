@@ -22,7 +22,7 @@ function Parar([string]$motivo) {
 
 # Uma geração por vez: duas na mesma pasta apagariam os arquivos uma da outra (a volta publica sozinha no fim).
 $gerando = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object {
-    $_.CommandLine -match '-m radar site(\s|$)' }
+    $_.CommandLine -match '-m instavisao site(\s|$)' }
 if ($gerando) { Parar "já há um site sendo gerado (processo $($gerando[0].ProcessId)); espere ele terminar." }
 if (-not (Test-Path (Join-Path $Pasta '.git'))) { Parar "a pasta $Pasta não é o repositório do site." }
 $ramo = git -C $Pasta branch --show-current
@@ -32,10 +32,10 @@ $inicio = Get-Date
 # O site só leva as capas já baixadas, e quem baixa é o painel aberto ou o `radar capas`: sem isso, os posts novos saem
 # sem imagem. Grátis (direto da rede de distribuição do Instagram); se falhar, o site sai com as que já estão no PC.
 "$(Get-Date -Format 'HH:mm') Baixando as capas que faltam..."
-& $python -m radar capas
+& $python -m instavisao capas
 if ($LASTEXITCODE -ne 0) { 'As capas não baixaram; o site sai com as que já estão no PC.' }
 "$(Get-Date -Format 'HH:mm') Consolidando as notícias e gerando o site em $Pasta (alguns minutos)..."
-& $python -m radar site --saida $Pasta
+& $python -m instavisao site --saida $Pasta
 if ($LASTEXITCODE -ne 0) { Parar 'a geração do site falhou (veja a mensagem acima).' }
 
 # O site saiu inteiro? Uma ficha por menção, a página de contas, a busca e as fileiras.

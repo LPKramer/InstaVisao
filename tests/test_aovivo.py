@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from radar import aovivo, config, mencoes, painel, transcricao as tr, vigia
+from instavisao import aovivo, config, mencoes, painel, transcricao as tr, vigia
 
 from conftest import analise, deepseek_falso, resposta_deepseek
 

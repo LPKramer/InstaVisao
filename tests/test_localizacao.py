@@ -1,4 +1,4 @@
-from radar import app_dados, localizacao as lo
+from instavisao import app_dados, localizacao as lo
 
 
 def _ibge(municipios, nome):

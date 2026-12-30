@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-from radar import config, mencoes, monitoramento as mon, navegador as nav, painel, perfis, radios, relatorio
-from radar import transcricao as tr, vigia
+from instavisao import config, mencoes, monitoramento as mon, navegador as nav, painel, perfis, radios, relatorio
+from instavisao import transcricao as tr, vigia
 
 from conftest import ApifyFalso, analise, conta, deepseek_falso, resposta_deepseek
 

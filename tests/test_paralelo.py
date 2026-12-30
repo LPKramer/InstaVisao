@@ -1,6 +1,6 @@
 import pytest
 
-from radar import db, navegador as nav, paralelo
+from instavisao import db, navegador as nav, paralelo
 
 from conftest import conta
 from test_stories import ColetorFalso, item_story
@@ -35,7 +35,7 @@ def test_lote_interrompido_volta_para_a_fila(con):
 
 
 def test_trabalhador_le_stories_da_fila(con, municipios, tmp_path, monkeypatch):
-    from radar import stories
+    from instavisao import stories
 
     monkeypatch.setattr(stories, "PASTA", tmp_path)
     for username in ("portal", "outro"):

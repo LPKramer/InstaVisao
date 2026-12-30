@@ -2,7 +2,7 @@
 publicam as suas matérias. Completa o Google Notícias (noticias.py), que não indexa boa parte dos sites pequenos.
 
 A base (tabela `sites`) junta:
-- a curadoria (radar/dados/sites_to.csv): os jornais e investigativos do TO e os investigativos nacionais;
+- a curadoria (instavisao/dados/sites_to.csv): os jornais e investigativos do TO e os investigativos nacionais;
 - os veículos que o Google Notícias já trouxe;
 - os sites das contas de notícia, rádio e jornalista ligadas ao TO no Instagram (o link da bio).
 `descobrir` acha o feed de cada um: o RSS anunciado na página, os endereços comuns (WordPress, Blogger) ou a API do
@@ -355,7 +355,7 @@ def rodada(con, cliente, agora: datetime | None = None, aviso=print, baixar_=bai
     leitura do Instagram."""
     agora = agora or datetime.now(timezone.utc)
     resumo = Counter()
-    # Sem a base (python -m radar sites-descobrir), não há rodada, nem a do Google Notícias.
+    # Sem a base (python -m instavisao sites-descobrir), não há rodada, nem a do Google Notícias.
     if not con.execute("SELECT 1 FROM sites WHERE feed IS NOT NULL LIMIT 1").fetchone():
         return resumo
     if not _vez(con, "rodada", INTERVALO, agora):

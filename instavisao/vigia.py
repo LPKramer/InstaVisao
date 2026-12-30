@@ -36,7 +36,7 @@ CONSOLIDAR = timedelta(minutes=10)  # de quanto em quanto tempo agrupa as menç�
 REVISAR_DIAS = 3  # a revisão dos agrupamentos separados olha os pares com um agrupamento desses últimos dias
 OLHAR_SITES = timedelta(minutes=10)  # de quanto em quanto tempo vê se a rodada dos sites (a cada hora) venceu
 ARQUIVO_ALERTAS = config.DATA_DIR / "alertas.txt"
-URL_PAINEL = "http://127.0.0.1:8787/"  # o painel (painel.PORTA), aberto com `python -m radar painel`
+URL_PAINEL = "http://127.0.0.1:8787/"  # o painel (painel.PORTA), aberto com `python -m instavisao painel`
 ARQUIVO_PARAR = config.NAVEGADOR_DIR / "PARAR"  # existindo, todos os trabalhadores param
 ESCALONAR = 180  # segundos entre a entrada de um trabalhador e a do seguinte
 BLOQUEIOS_PARA_PARAR = 2  # contas barradas pelo Instagram, dentro de JANELA_PARADA, que param todas
@@ -315,7 +315,7 @@ def vigiar(con, coletor, conta: str, ate: datetime, aviso=print, ia=None, relogi
                         resumo["mencoes"] += busca_posts.analisar_e_alertar(con, ia, aviso)
                     except Exception as erro:
                         aviso(f"IA indisponível ({type(erro).__name__}); classifique depois com: "
-                              "python -m radar buscar-posts --so-ia")
+                              "python -m instavisao buscar-posts --so-ia")
                         ia = None
                 continue
             post = comentarios.reservar(con, conta, agora) if hasattr(coletor, "comentarios") else None
@@ -333,7 +333,7 @@ def vigiar(con, coletor, conta: str, ate: datetime, aviso=print, ia=None, relogi
                         resumo["relatos"] += comentarios.analisar_e_alertar(con, ia, [post["post_id"]], aviso)
                     except Exception as erro:
                         aviso(f"IA indisponível ({type(erro).__name__}); analise depois com: "
-                              "python -m radar reacoes --posts 0")
+                              "python -m instavisao reacoes --posts 0")
                         ia = None
                 continue
             autores = investigacao.reservar(con, conta, agora) if ia is not None else []
@@ -348,7 +348,7 @@ def vigiar(con, coletor, conta: str, ate: datetime, aviso=print, ia=None, relogi
                     raise
                 except Exception as erro:
                     aviso(f"IA indisponível ({type(erro).__name__}); investigue depois com: "
-                          "python -m radar buscar-posts --so-ia")
+                          "python -m instavisao buscar-posts --so-ia")
                     ia = None
                 finally:
                     investigacao.liberar(con, autores)
@@ -376,7 +376,7 @@ def vigiar(con, coletor, conta: str, ate: datetime, aviso=print, ia=None, relogi
                 try:
                     resumo["mencoes"] += classificar_e_alertar(con, ia, username, aviso)
                 except Exception as erro:  # sem rede ou sem saldo: a classificação fica para o `mencoes`
-                    aviso(f"IA indisponível ({type(erro).__name__}); classifique depois com: python -m radar mencoes")
+                    aviso(f"IA indisponível ({type(erro).__name__}); classifique depois com: python -m instavisao mencoes")
                     ia = None
             if resumo["contas"] % 25 == 0:
                 aviso(f"{dict(resumo)}")
@@ -547,8 +547,8 @@ def executar(contas: list[str], horas: float, com_ia: bool = True, aviso=print, 
                 avisou_vazio = False
             else:  # nenhuma conta rodando: espera alguém logar uma
                 if not avisou_vazio:
-                    aviso("Nenhuma conta vigiando agora. Logue outra (python -m radar navegador-login --conta conta2) "
-                          "e ela entra sozinha, ou encerre com: python -m radar vigiar --parar")
+                    aviso("Nenhuma conta vigiando agora. Logue outra (python -m instavisao navegador-login --conta conta2) "
+                          "e ela entra sozinha, ou encerre com: python -m instavisao vigiar --parar")
                     avisou_vazio = True
                 esperar_contas(PROCURAR_CONTAS)
             for futuro in feitos:

@@ -2,7 +2,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
-from radar import comentarios as cm, config, db, mencoes, monitoramento as mon, navegador as nav, perfis, vigia
+from instavisao import comentarios as cm, config, db, mencoes, monitoramento as mon, navegador as nav, perfis, vigia
 
 from conftest import conta, deepseek_falso, post, resposta_deepseek
 

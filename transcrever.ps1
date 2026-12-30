@@ -19,7 +19,7 @@ $log = Join-Path $PSScriptRoot 'data\transcricao.log'
 $quando = Get-Date -Format 'yyyy-MM-dd HH:mm'
 # Dois ao mesmo tempo gravariam cada rádio duas vezes: o segundo não sobe.
 $rodando = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object {
-    $_.CommandLine -match '-m radar transcrever' -and $_.CommandLine -notmatch '--dry-run' }
+    $_.CommandLine -match '-m instavisao transcrever' -and $_.CommandLine -notmatch '--dry-run' }
 if ($rodando) {
     $linha = "=== $quando transcrição não subiu: já há uma rodando (processo $($rodando[0].ProcessId))"
     $linha
@@ -37,7 +37,7 @@ Add-Content -Path $log -Value $linha -Encoding UTF8
 
 $extra = @()
 if ($Modelo) { $extra = @('--modelo', $Modelo) }
-& (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m radar transcrever --horas $Horas @extra 2>&1 | ForEach-Object {
+& (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m instavisao transcrever --horas $Horas @extra 2>&1 | ForEach-Object {
     $linha = "$_"
     $linha
     Add-Content -Path $log -Value $linha -Encoding UTF8

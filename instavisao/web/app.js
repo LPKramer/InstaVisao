@@ -1,4 +1,4 @@
-// Painel do radar. Sem framework: o servidor (radar/painel.py) entrega JSON e as capas; aqui só montamos a tela.
+// Painel do radar. Sem framework: o servidor (instavisao/painel.py) entrega JSON e as capas; aqui só montamos a tela.
 
 const ROT = {
   tema: {
@@ -86,11 +86,11 @@ function quando(iso) {
 }
 const dataCompleta = (iso) => (iso ? fmtData.format(new Date(iso)) : '')
 
-// No GitHub Pages não há servidor: o estatico.js responde com os arquivos que `python -m radar site` gravou.
+// No GitHub Pages não há servidor: o estatico.js responde com os arquivos que `python -m instavisao site` gravou.
 const estatico = window.radarEstatico
 const SEM_RESPOSTA = estatico
   ? 'Os dados do painel não carregaram. Recarregue a página.'
-  : 'O painel não respondeu. Confira se o comando python -m radar painel continua aberto.'
+  : 'O painel não respondeu. Confira se o comando python -m instavisao painel continua aberto.'
 // Capa do post e foto da conta: o servidor as entrega em capa/<id> e foto/<conta>; o site, em arquivos .jpg.
 const urlCapa = (id) => (estatico ? estatico.imagem('capa', id) : `capa/${enc(id)}`)
 const urlFoto = (username) => (estatico ? estatico.imagem('foto', username) : `foto/${enc(username)}`)

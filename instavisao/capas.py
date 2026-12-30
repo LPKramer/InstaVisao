@@ -5,7 +5,7 @@ que a IA ligou à Energisa) e a foto de cada conta que publicou uma. Capas de ou
 
 Os endereços de imagem do Instagram são assinados e expiram uns 4 dias depois da leitura (parâmetro `oe`). O coletor
 guarda o endereço (posts.capa, contas.foto) e a imagem é baixada enquanto ele vale, direto da rede de distribuição do
-Instagram, sem passar pela conta logada: em segundo plano pelo painel, ou por `python -m radar capas`. Como a IA
+Instagram, sem passar pela conta logada: em segundo plano pelo painel, ou por `python -m instavisao capas`. Como a IA
 analisa o post minutos depois da coleta, o endereço ainda vale quando o post vira menção.
 
 A capa de um story sai da imagem que o coletor salvou em data/stories/ para o OCR, sem leitura extra; sem essa

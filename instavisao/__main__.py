@@ -1,4 +1,4 @@
-"""CLI do radar. Rode `python -m radar --help` para ver os comandos."""
+"""CLI do radar. Rode `python -m instavisao --help` para ver os comandos."""
 import math
 import sys
 from collections import Counter
@@ -80,7 +80,7 @@ def navegador_contas():
 
     contas = navegador.contas_configuradas()
     if not contas:
-        typer.echo("Nenhuma conta. Rode: python -m radar navegador-login")
+        typer.echo("Nenhuma conta. Rode: python -m instavisao navegador-login")
     for conta in contas:
         estados = []
         for rede in sorted(navegador.redes_da_conta(conta)):
@@ -103,7 +103,7 @@ def _contas_do_navegador(contas: str | None) -> list[str]:
         typer.echo(f"{conta} fica de fora, desativada: {navegador.desativada(conta)}", err=True)
         nomes.remove(conta)
     if not nomes:
-        typer.echo("Nenhuma conta logada no navegador. Rode: python -m radar navegador-login", err=True)
+        typer.echo("Nenhuma conta logada no navegador. Rode: python -m instavisao navegador-login", err=True)
         raise typer.Exit(1)
     return nomes
 
@@ -153,7 +153,7 @@ def piloto_rede(rede: str = typer.Option("threads", help="threads ou x."),
             typer.echo(linha)
         return
     if rede not in ("threads", "x") or rede not in navegador.redes_da_conta(conta):
-        typer.echo(f"A conta {conta} não está no {rede}. Rode: python -m radar navegador-login --conta {conta} "
+        typer.echo(f"A conta {conta} não está no {rede}. Rode: python -m instavisao navegador-login --conta {conta} "
                    f"--rede {rede}", err=True)
         raise typer.Exit(1)
     try:
@@ -571,7 +571,7 @@ def stories_(limite: int = typer.Option(None, help="Máximo de contas monitorada
     if dry_run or not contas:
         return
     paralelo.executar("stories", nomes, [c["username"] for c in contas], typer.echo)
-    typer.echo("Depois rode: python -m radar mencoes")
+    typer.echo("Depois rode: python -m instavisao mencoes")
 
 
 @app.command()
@@ -817,7 +817,7 @@ def radios_propor(descobrir: bool = typer.Option(False, "--descobrir", help="Bus
         typer.echo(f"Classificação: {dict(radios.classificar(con, ds.criar_cliente(), pendentes, aviso=typer.echo))}")
     caminho, n = radios.propor(con)
     typer.echo(f"{n} rádios, programas e radialistas em {caminho}. Marque 'sim' na coluna 'aprovar' e rode: "
-               "python -m radar radios-aprovar --planilha")
+               "python -m instavisao radios-aprovar --planilha")
 
 
 def ds_custo(n: int) -> float:
@@ -898,7 +898,7 @@ def transcrever(horas: float = typer.Option(24, help="Por quanto tempo fica olha
 
 @app.command("ao-vivo-testar")
 def ao_vivo_testar(segundos: int = typer.Option(15, help="Segundos gravados de cada rádio.")):
-    """Grava alguns segundos do sinal de cada rádio de radar/dados/radios_ao_vivo.csv, para conferir os endereços.
+    """Grava alguns segundos do sinal de cada rádio de instavisao/dados/radios_ao_vivo.csv, para conferir os endereços.
     Nada vai para o banco."""
     from . import aovivo
 
@@ -1088,7 +1088,7 @@ def sentimento(dias: int = typer.Option(30, help="Posts publicados nos últimos 
 
     r = comentarios.resumo(db.conectar(), dias)
     if not r["comentarios"]:
-        typer.echo("Nenhum comentário analisado no período. Rode: python -m radar reacoes")
+        typer.echo("Nenhum comentário analisado no período. Rode: python -m instavisao reacoes")
         return
     typer.echo(f"{r['comentarios']} comentários analisados nos posts dos últimos {dias} dias: "
                f"{r['negativos_pct']}% negativos, {r['positivos_pct']}% positivos, {r['neutros_pct']}% neutros.")
@@ -1133,7 +1133,7 @@ def gabarito_rodar(planilha: Path = typer.Option(None, help="Planilha do gabarit
     _com_deepseek(tarefa)
     caminho = gabarito.salvar_respostas(feito["respostas"])
     typer.echo(f"Respostas guardadas em {caminho}. Não abra antes de marcar a planilha; depois rode: "
-               "python -m radar gabarito-conferir")
+               "python -m instavisao gabarito-conferir")
 
 
 @app.command("gabarito-conferir")
@@ -1143,7 +1143,7 @@ def gabarito_conferir(planilha: Path = typer.Option(None, help="Planilha do gaba
 
     casos = gabarito.ler_casos(planilha or gabarito.PLANILHA)
     if not gabarito.RESPOSTAS.exists():
-        typer.echo("Ainda não há respostas da IA. Rode antes: python -m radar gabarito-rodar", err=True)
+        typer.echo("Ainda não há respostas da IA. Rode antes: python -m instavisao gabarito-rodar", err=True)
         raise typer.Exit(1)
     resultado = gabarito.conferir(casos, gabarito.ler_respostas())
     if not resultado["marcados"]:
@@ -1267,7 +1267,7 @@ def percepcao_coletar(fonte: str = typer.Option("todas", help="imprensa, bases (
                       contas_nav: str = OPCAO_CONTAS,
                       esperar: float = typer.Option(0, help="Instagram: sem conta livre, espera até tantos minutos "
                                                            "(a volta pode estar terminando).")):
-    """Percepção da marca em 3 anos (radar/percepcao.py): coleta as fontes públicas do passado num banco à parte
+    """Percepção da marca em 3 anos (instavisao/percepcao.py): coleta as fontes públicas do passado num banco à parte
     (data/percepcao/historico.db), fora do painel, do site e do git. Grátis. A imprensa é lenta, porque o Google
     Notícias recusa pedidos seguidos, e continua de onde parou; as bases da ANEEL e do consumidor.gov.br baixam ~1 GB
     uma vez só para RADAR_MIDIA_DIR.
@@ -1485,8 +1485,8 @@ def influentes_descobrir(orcamento: int = typer.Option(800, help="Leituras pelo 
     with _coletor("navegador", con, ver or config.NAV_VISIVEL) as coletor:
         resumo = influentes.rodada(con, coletor, orcamento, piso, typer.echo, tamanho, foco)
     typer.echo(str(resumo))
-    typer.echo("Quando a fila acabar ou o corte parar de subir: python -m radar classificar e, depois, "
-               "python -m radar influentes lista.")
+    typer.echo("Quando a fila acabar ou o corte parar de subir: python -m instavisao classificar e, depois, "
+               "python -m instavisao influentes lista.")
 
 
 @influentes_app.command("ranking")
@@ -1542,7 +1542,7 @@ def influentes_lista(tamanho: int = typer.Option(None, help="Contas na lista (pa
         linhas = influentes.montar_lista_influenciadores(db.conectar(), tamanho)
         confirmados = sum(l["confirmada"] for l in linhas)
         typer.echo(f"{len(linhas)} influenciadores na lista ({confirmados} confirmados pela IA; o resto pela regra "
-                   "até o: python -m radar influentes classificar). Entram no monitorar, vigiar e mencoes.")
+                   "até o: python -m instavisao influentes classificar). Entram no monitorar, vigiar e mencoes.")
         for i, linha in enumerate(linhas[:15], 1):
             typer.echo(f"  {i:>3}. @{linha['username']:30} {linha['seguidores'] or 0:>10,}".replace(",", "."))
         return

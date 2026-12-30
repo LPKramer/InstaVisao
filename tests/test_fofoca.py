@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from radar import classificacao as cl, db, fofoca, monitoramento as mon, navegador as nav, perfis
+from instavisao import classificacao as cl, db, fofoca, monitoramento as mon, navegador as nav, perfis
 
 from conftest import classificacao, perfil
 from test_influentes import NavegadorFalso

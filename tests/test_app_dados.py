@@ -1,6 +1,6 @@
 import json
 
-from radar import app_dados, mencoes as mc
+from instavisao import app_dados, mencoes as mc
 
 from conftest import analise, conta, deepseek_falso, post, resposta_deepseek
 

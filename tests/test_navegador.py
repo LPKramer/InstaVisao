@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from radar import config, monitoramento as mon, navegador as nav, perfis
+from instavisao import config, monitoramento as mon, navegador as nav, perfis
 
 from conftest import ApifyFalso, conta, post
 

@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, quote, unquote
 
 import pytest
 
-from radar import aovivo, capas, config, db, estatico, painel
+from instavisao import aovivo, capas, config, db, estatico, painel
 
 from conftest import conta
 from test_painel import _base, _jpeg

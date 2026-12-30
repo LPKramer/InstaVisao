@@ -1,6 +1,6 @@
 import sqlite3
 
-from radar import classificacao as cl, config, db, descoberta, perfis, termos as tm
+from instavisao import classificacao as cl, config, db, descoberta, perfis, termos as tm
 
 from conftest import ApifyFalso, classificacao, perfil
 

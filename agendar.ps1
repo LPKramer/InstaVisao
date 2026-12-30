@@ -44,11 +44,11 @@ function Mostrar-Estado {
 if ($Estado) { Mostrar-Estado; exit }
 if ($Desligar) {
     Disable-ScheduledTask -TaskName $nome | Out-Null
-    & $python -m radar vigiar --parar
+    & $python -m instavisao vigiar --parar
     if (Get-ScheduledTask -TaskName $nomeRadio -ErrorAction SilentlyContinue) {
         Disable-ScheduledTask -TaskName $nomeRadio | Out-Null
         Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object {
-            $_.CommandLine -match '-m radar transcrever' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+            $_.CommandLine -match '-m instavisao transcrever' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
     }
     'Agenda desligada. Para religar: .\agendar.ps1 -Ligar'
     exit

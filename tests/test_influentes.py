@@ -1,4 +1,4 @@
-from radar import classificacao as cl, config, enriquecimento, influentes as inf, monitoramento as mon, perfis
+from instavisao import classificacao as cl, config, enriquecimento, influentes as inf, monitoramento as mon, perfis
 
 from conftest import classificacao, perfil, post
 

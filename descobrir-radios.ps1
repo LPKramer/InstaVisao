@@ -11,7 +11,7 @@ $env:PYTHONUNBUFFERED = '1'
 $host.UI.RawUI.WindowTitle = 'Radar - descoberta das radios'
 $log = Join-Path $PSScriptRoot 'data\radios.log'
 
-& (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m radar radios-propor --descobrir --conta $Conta --orcamento $Orcamento 2>&1 | ForEach-Object {
+& (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m instavisao radios-propor --descobrir --conta $Conta --orcamento $Orcamento 2>&1 | ForEach-Object {
     $linha = "$_"
     $linha
     Add-Content -Path $log -Value $linha -Encoding UTF8

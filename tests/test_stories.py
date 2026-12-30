@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from radar import config, mencoes as mc, monitoramento as mon, navegador as nav, stories
+from instavisao import config, mencoes as mc, monitoramento as mon, navegador as nav, stories
 
 from conftest import conta, post
 
@@ -120,7 +120,7 @@ def test_link_do_story_sai_sem_o_embrulho_do_instagram():
 def test_ocr_funciona_dentro_de_um_laco_de_eventos(tmp_path):
     import asyncio
 
-    from radar import ocr
+    from instavisao import ocr
 
     if not ocr.disponivel():
         return  # fora do Windows (ou sem o idioma pt-BR) não há o que testar

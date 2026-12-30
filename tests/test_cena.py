@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from radar import cena, estatico, painel
+from instavisao import cena, estatico, painel
 
 from conftest import conta, deepseek_falso, resposta_deepseek
 

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from radar import capas, db, estimativa, fatos, painel, relatorio
+from instavisao import capas, db, estimativa, fatos, painel, relatorio
 
 AGORA = datetime.now(timezone.utc).replace(microsecond=0)
 

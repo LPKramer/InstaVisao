@@ -1,6 +1,6 @@
 from openpyxl import load_workbook
 
-from radar import config, mencoes as mc, monitoramento as mon, perfis, relatorio
+from instavisao import config, mencoes as mc, monitoramento as mon, perfis, relatorio
 
 from conftest import ApifyFalso, analise, conta, deepseek_falso, perfil, post, resposta_deepseek
 

@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 
-from radar import db, mencoes, sites, vigia
+from instavisao import db, mencoes, sites, vigia
 
 from conftest import analise, conta, deepseek_falso, resposta_deepseek
 

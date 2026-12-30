@@ -1,4 +1,4 @@
-// O JSON é gerado pelo radar em Python: `python -m radar exportar-app`.
+// O JSON é gerado pelo radar em Python: `python -m instavisao exportar-app`.
 import bruto from './radar.json'
 
 export type Sentimento = 'negativo' | 'neutro' | 'positivo'

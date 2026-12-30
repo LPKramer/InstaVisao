@@ -164,7 +164,7 @@ def em_paralelo(tarefas: dict, gravar, paralelo: int = 8, aviso=print, nome: str
                 if sem_conexao >= SEM_CONEXAO_SEGUIDAS:
                     pool.shutdown(cancel_futures=True)
                     raise SemConexao(f"Sem conexão com a DeepSeek ({sem_conexao} falhas seguidas; nada foi cobrado): "
-                                     f"{causa_da_conexao(e)}\nTeste com: python -m radar testar-ia") from e
+                                     f"{causa_da_conexao(e)}\nTeste com: python -m instavisao testar-ia") from e
                 aviso(f"{rotulo}: falha de conexão ({causa_da_conexao(e)})")
                 continue
             gravar(rotulo, resultado)

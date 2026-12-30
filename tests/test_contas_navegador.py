@@ -1,6 +1,6 @@
 import pytest
 
-from radar import config, navegador as nav, vigia
+from instavisao import config, navegador as nav, vigia
 
 
 @pytest.fixture

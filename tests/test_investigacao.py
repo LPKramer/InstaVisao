@@ -1,7 +1,7 @@
 import re
 from datetime import datetime, timedelta, timezone
 
-from radar import busca_posts as bp, config, investigacao as inv, mencoes, navegador as nav, vigia
+from instavisao import busca_posts as bp, config, investigacao as inv, mencoes, navegador as nav, vigia
 
 from conftest import analise, deepseek_falso, perfil, resposta_deepseek
 

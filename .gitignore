@@ -3,7 +3,7 @@
 __pycache__/
 .pytest_cache/
 
-# Dados da coleta. Sobem a base inteira compactada (data/radar.db.gz, de `python -m radar compactar-base`: o radar.db
+# Dados da coleta. Sobem a base inteira compactada (data/radar.db.gz, de `python -m instavisao compactar-base`: o radar.db
 # passou dos 100 MB que o GitHub aceita), as capas e fotos e as planilhas exportadas. Ficam fora o radar.db vivo, a
 # mídia dos stories gravada depois de 16/nov (a enviada antes continua no repositório), as sessões logadas das contas
 # do Instagram (navegador/), as respostas brutas da coleta (raw/), os logs e as cópias de segurança do banco.
@@ -12,7 +12,7 @@ data/*
 !data/export/
 !data/radar.db.gz
 
-# Gerado por python -m radar site
+# Gerado por python -m instavisao site
 site/
 
 # Ferramentas de fora do programa (cópias de projetos de terceiros, com git próprio)

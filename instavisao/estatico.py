@@ -1,5 +1,5 @@
 """O painel sem servidor, para o GitHub Pages: grava em arquivos JSON as respostas que a API do painel (painel.py)
-daria, e a página lê esses arquivos no lugar do servidor (web/estatico.js). O comando é `python -m radar site`.
+daria, e a página lê esses arquivos no lugar do servidor (web/estatico.js). O comando é `python -m instavisao site`.
 
 Cada pedido que as telas podem fazer vira um arquivo: a tela inicial, a ficha de cada menção, a página de cada conta e
 de cada município, o mapa e os setores em cada filtro, a lista de contas. As fileiras ("ver tudo") guardam, para cada

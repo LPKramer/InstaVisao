@@ -1,6 +1,6 @@
 import re
 
-from radar import municipios as mun, termos as tm
+from instavisao import municipios as mun, termos as tm
 
 
 def nome_para_id(municipios, nome):

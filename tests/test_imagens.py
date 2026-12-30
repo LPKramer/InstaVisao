@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from PIL import Image
 
-from radar import capas, config, imagens
+from instavisao import capas, config, imagens
 
 from conftest import ApifyFalso, conta, perfil, post
 

@@ -1,6 +1,6 @@
 from openpyxl import load_workbook
 
-from radar import classificacao as cl, exportar as exp, perfis, score as sc
+from instavisao import classificacao as cl, exportar as exp, perfis, score as sc
 
 from conftest import classificacao, perfil, post
 

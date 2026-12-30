@@ -4,13 +4,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from radar import classificacao as cl, db, municipios as mun, perfis
+from instavisao import classificacao as cl, db, municipios as mun, perfis
 
 
 @pytest.fixture(autouse=True)
 def _alertas_isolados(tmp_path, monkeypatch):
     """Nenhum teste escreve no data/alertas.txt de verdade."""
-    from radar import vigia
+    from instavisao import vigia
 
     monkeypatch.setattr(vigia, "ARQUIVO_ALERTAS", tmp_path / "alertas.txt")
 

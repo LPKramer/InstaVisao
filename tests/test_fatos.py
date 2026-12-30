@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from radar import capas, db, fatos, painel, relatorio
+from instavisao import capas, db, fatos, painel, relatorio
 
 from conftest import deepseek_falso, resposta_deepseek
 

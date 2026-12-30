@@ -38,7 +38,7 @@ def planejar_busca(con, municipio: str | None = None, alvo: list[dict] | None = 
     """Termos ainda não executados. Termos estaduais só entram quando o alvo é o estado inteiro."""
     municipios = mun.carregar(con)
     if not municipios:
-        raise RuntimeError("Tabela de municípios vazia. Rode primeiro: python -m radar municipios")
+        raise RuntimeError("Tabela de municípios vazia. Rode primeiro: python -m instavisao municipios")
     if alvo is None:
         alvo = filtrar_municipios(municipios, municipio)
     lista = tm.gerar(alvo, incluir_estado=len(alvo) == len(municipios))

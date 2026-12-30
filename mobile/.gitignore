@@ -40,5 +40,5 @@ yarn-error.*
 /ios
 /android
 
-# dados gerados por `python -m radar exportar-app`
+# dados gerados por `python -m instavisao exportar-app`
 src/dados/radar.json

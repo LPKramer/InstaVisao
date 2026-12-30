@@ -1,6 +1,6 @@
 import re
 
-from radar import config, db, monitoramento, radios, vigia
+from instavisao import config, db, monitoramento, radios, vigia
 
 from conftest import deepseek_falso, resposta_deepseek
 

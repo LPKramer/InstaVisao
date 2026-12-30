@@ -1,6 +1,6 @@
 import json
 
-from radar import config, enriquecimento as enr, perfis
+from instavisao import config, enriquecimento as enr, perfis
 
 from conftest import ApifyFalso, perfil, post
 

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from PIL import Image
 
-from radar import capas, db, navegador as nav, perfis
+from instavisao import capas, db, navegador as nav, perfis
 
 from conftest import conta, post
 
@@ -160,7 +160,7 @@ def test_banco_sem_as_colunas_novas_nao_quebra_os_pendentes(tmp_path):
 
 
 def test_visita_guarda_o_endereco_da_foto_do_perfil(con, municipios, tmp_path):
-    from radar import monitoramento as mon
+    from instavisao import monitoramento as mon
     from test_navegador import navegador as navegador_falso, no, visita
 
     conta(con, municipios, "portal", [post(10, codigo="V1")])  # perfil lido agora: a releitura da semana não roda

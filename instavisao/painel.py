@@ -3,7 +3,7 @@ cada post. Mostra só o que tem a ver com a Energisa, direta ou indiretamente: a
 ligou à empresa ou ao serviço de energia) e as contas que as publicaram.
 
 Lê o banco direto e só para leitura, então as menções aparecem à medida que a vigilância e a IA as encontram. As capas
-ficam em data/capas/ (capas.py); sem capa, o cartão vira um cartaz com o texto do post. `python -m radar painel` abre
+ficam em data/capas/ (capas.py); sem capa, o cartão vira um cartaz com o texto do post. `python -m instavisao painel` abre
 http://127.0.0.1:8787.
 """
 import json

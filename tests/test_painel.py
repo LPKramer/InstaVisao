@@ -10,7 +10,7 @@ from http.server import ThreadingHTTPServer
 import pytest
 from PIL import Image
 
-from radar import capas, db, mencoes as mc, municipios as mun, painel
+from instavisao import capas, db, mencoes as mc, municipios as mun, painel
 
 from conftest import analise, conta, deepseek_falso, post, resposta_deepseek
 
@@ -267,7 +267,7 @@ def test_servidor_entrega_api_capas_e_nao_sai_das_pastas(tmp_path):
         assert len(json.loads(pedir("/api/mapa-base")[2])["municipios"]) == 139
         assert pedir("/")[1].startswith("text/html") and pedir("/app.js")[0] == 200
         assert pedir("/fontes/BarlowCondensed-ExtraBold.ttf")[1] == "font/ttf"
-        for rota in ("/../radar/db.py", "/%2e%2e/radar/db.py", "/capa/..%2F..%2Fradar.db", "/midia/id-G1",
+        for rota in ("/../instavisao/db.py", "/%2e%2e/instavisao/db.py", "/capa/..%2F..%2Fradar.db", "/midia/id-G1",
                      "/api/post/nada", "/api/linha/conta-..%2Fx"):
             assert pedir(rota)[0] == 404, rota
         assert json.loads(pedir("/api/linha/mencoes?dias=todos&sentimento=negativo")[2])["itens"][0]["id"] == "id-G1"

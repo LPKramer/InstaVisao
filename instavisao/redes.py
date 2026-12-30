@@ -4,7 +4,7 @@ só do Instagram). O ponto de partida é a menção: a busca por palavra-chave (
 investigação (investigacao.py) situa quem postou.
 
 Como no Instagram, o radar não chama endereços por conta própria: abre as páginas e lê as respostas que o próprio
-site recebe. O formato delas é interno e muda; o piloto (`python -m radar piloto-rede`) guarda tudo o que veio numa
+site recebe. O formato delas é interno e muda; o piloto (`python -m instavisao piloto-rede`) guarda tudo o que veio numa
 busca e num perfil, para os leitores serem escritos sobre amostras reais.
 """
 from __future__ import annotations
@@ -105,7 +105,7 @@ class PaginaRede:
         url = self.pagina.url
         if any(t in url for t in self.rede.urls_bloqueio):
             raise BloqueioRede(f"O {self.rede.titulo} levou a conta para {url}. Resolva na janela do Edge "
-                               f"(python -m radar navegador-abrir) e tente de novo mais tarde.")
+                               f"(python -m instavisao navegador-abrir) e tente de novo mais tarde.")
 
     def embutidos(self) -> list:
         """Os blocos <script type="application/json"> do HTML, já lidos."""
@@ -137,7 +137,7 @@ def piloto(rede: str, pasta: Path, termo: str, perfil: str | None = None, visive
     r = REDES[rede]
     with PaginaRede(r, pasta, visivel) as pagina:
         if not pagina.logado():
-            raise BloqueioRede(f"A conta não está logada no {r.titulo}. Rode: python -m radar navegador-login "
+            raise BloqueioRede(f"A conta não está logada no {r.titulo}. Rode: python -m instavisao navegador-login "
                                f"--conta <conta> --rede {rede}")
         resultado = {"rede": rede, "termo": termo, "busca": pagina.visitar(r.url_busca(termo))}
         if perfil:

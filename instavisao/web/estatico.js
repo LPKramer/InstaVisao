@@ -1,4 +1,4 @@
-// O painel sem servidor (GitHub Pages). radar/estatico.py gravou em api/ as respostas que o servidor (radar/painel.py)
+// O painel sem servidor (GitHub Pages). instavisao/estatico.py gravou em api/ as respostas que o servidor (instavisao/painel.py)
 // daria; aqui cada pedido do app.js vira a leitura de um desses arquivos, com os filtros tratados como o servidor os
 // trata: valor vazio não conta, e período, sentimento ou página inválidos ficam no padrão. As imagens ficam em capa/ e
 // foto/.
@@ -24,7 +24,7 @@ window.radarEstatico = (() => {
     return arquivos.get(caminho)
   }
 
-  // O mesmo nome que radar/estatico.py dá ao arquivo de um id: ele mesmo, se curto e simples; senão, "~" e o FNV-1a.
+  // O mesmo nome que instavisao/estatico.py dá ao arquivo de um id: ele mesmo, se curto e simples; senão, "~" e o FNV-1a.
   function nomeArquivo(chave) {
     if (/^[0-9a-z_-][0-9a-z_.-]{0,63}$/.test(chave)) return chave
     let h = 0x811c9dc5

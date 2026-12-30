@@ -3,10 +3,10 @@ vídeos que elas postam (transcricao.py). O radar não grava sinal ao vivo.
 
 1. Candidatas: as contas da base com cara de rádio (nome, @ ou bio com "rádio", "FM", "radialista"...) ou do tipo
    jornalista_radialista, e as que a busca do Instagram acha para:
-   - a lista curada (radar/dados/radios_to.csv, montada com fontes públicas): as emissoras, as redes (Som Alvorada,
+   - a lista curada (instavisao/dados/radios_to.csv, montada com fontes públicas): as emissoras, as redes (Som Alvorada,
      Som Araguaia...) e as comunitárias de nome próprio;
    - "rádio <cidade>": nas cidades maiores e em todo município com emissora outorgada, comercial ou comunitária
-     (radar/dados/radios_mcom_to.csv, da base de dados abertos do Ministério das Comunicações), os mais populosos
+     (instavisao/dados/radios_mcom_to.csv, da base de dados abertos do Ministério das Comunicações), os mais populosos
      primeiro.
    Antes de ler um perfil (uma leitura), a conta achada precisa casar com o nome da emissora buscada ou, na busca por
    cidade, ter cara de rádio e citar a cidade: assim a busca não gasta leitura com rádio de outro estado. Cada termo

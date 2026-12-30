@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from radar import mencoes as mc, stories, triagem
-from radar.classificacao import ClassificacaoFalhou
+from instavisao import mencoes as mc, stories, triagem
+from instavisao.classificacao import ClassificacaoFalhou
 
 from conftest import conta
 from test_stories import ColetorFalso, item_story

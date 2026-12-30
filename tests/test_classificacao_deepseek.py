@@ -1,6 +1,6 @@
 import pytest
 
-from radar import classificacao as cl, classificacao_deepseek as ds, perfis
+from instavisao import classificacao as cl, classificacao_deepseek as ds, perfis
 
 from conftest import classificacao, perfil
 from conftest import deepseek_falso as cliente_falso, resposta_deepseek as resposta
@@ -112,7 +112,7 @@ def test_sem_conexao_para_depois_de_falhas_seguidas():
 def test_cliente_usa_os_certificados_do_windows(monkeypatch):
     import truststore
 
-    from radar import config
+    from instavisao import config
 
     monkeypatch.setattr(config, "DEEPSEEK_API_KEY", "x")
     assert isinstance(ds.contexto_tls(), truststore.SSLContext)

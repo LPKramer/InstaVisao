@@ -1,4 +1,4 @@
-from radar import classificacao as cl, enriquecimento, mencoes as mc, noticias, relatorio
+from instavisao import classificacao as cl, enriquecimento, mencoes as mc, noticias, relatorio
 
 RSS = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>
 <item><title>Energia cai várias vezes durante a noite em Araguaína e região - AF Notícias</title>
@@ -61,7 +61,7 @@ def test_materia_analisada_entra_no_relatorio(con, municipios):
 def test_outra_distribuidora_e_veiculo_de_fora_ficam_de_fora(con, municipios):
     assert not noticias.do_tocantins("Moradores protestam em frente a ponto da Copel de Palmas", municipios)
     assert noticias.do_tocantins("Moradores de Palmas reclamam de falta de energia", municipios)
-    from radar import db
+    from instavisao import db
     db.upsert_conta(con, {"username": "afnoticias.com.br", "nome": "AF", "completo": 1, "origem": "x"}, rede="web")
     con.execute("UPDATE contas SET descartada = 'fora_do_to' WHERE rede = 'web' AND username = 'afnoticias.com.br'")
     resumo = noticias.ingerir(con, noticias.ler_rss(RSS), municipios)

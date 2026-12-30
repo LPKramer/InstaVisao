@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from radar import db
+from instavisao import db
 
 
 def _base(caminho):

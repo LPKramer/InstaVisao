@@ -65,7 +65,7 @@ export default function Detalhe() {
       <View style={s.conteudo}>
         <Stack.Screen options={{ title: 'Post' }} />
         <Text style={s.texto}>
-          Este post não está nos dados atuais. Gere o arquivo de novo com python -m radar exportar-app.
+          Este post não está nos dados atuais. Gere o arquivo de novo com python -m instavisao exportar-app.
         </Text>
       </View>
     )

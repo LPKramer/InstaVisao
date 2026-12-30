@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from radar import busca_posts as bp, db, mencoes, navegador as nav, vigia
+from instavisao import busca_posts as bp, db, mencoes, navegador as nav, vigia
 
 from conftest import analise, conta, deepseek_falso, resposta_deepseek
 
