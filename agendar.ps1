@@ -65,7 +65,7 @@ if ($Ligar) {
     exit
 }
 
-# O caminho com espaço ("Inova IA") quebra o -File: a pasta de trabalho é a do projeto e o .ps1 vai relativo.
+# Um caminho com espaço quebra o -File: a pasta de trabalho é a do projeto e o .ps1 vai relativo.
 $acao = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $PSScriptRoot `
     -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File vigiar.ps1 -Volta -Horas $LimiteHoras"
 $gatilhos = @($Horarios | ForEach-Object { New-ScheduledTaskTrigger -Daily -At $_ })
