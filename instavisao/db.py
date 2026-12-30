@@ -276,6 +276,7 @@ CREATE TABLE IF NOT EXISTS comentarios (
     publicado_em   TEXT,
     PRIMARY KEY (rede, comentario_id)
 );
+CREATE INDEX IF NOT EXISTS comentarios_por_post ON comentarios (rede, post_id);
 
 -- A mesma notícia (fatos.py): as menções que tratam do mesmo fato, em vários perfis, redes e sites.
 CREATE TABLE IF NOT EXISTS fatos (

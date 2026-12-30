@@ -67,6 +67,7 @@ REDES = ("instagram", "web", "radio")
 REDES_DO_SITE = REDES
 _redes = REDES
 _publico = False
+_tabela = None  # a tabela das menções (relatorio.py), guardada enquanto o site é gerado
 
 
 def em_redes(coluna: str = "p.rede") -> str:
@@ -79,13 +80,23 @@ def sql_post() -> str:
 
 @contextmanager
 def so_o_site():
-    """As respostas do site público: sem o CENA e, no rádio, sem o bloco inteiro (só os recortes)."""
-    global _redes, _publico
-    antes, _redes, _publico = _redes, REDES_DO_SITE, True
+    """As respostas do site público: sem o CENA e, no rádio, sem o bloco inteiro (só os recortes). O site sai de um
+    instante só do banco, então a tabela das menções é calculada uma vez para todas as fichas."""
+    global _redes, _publico, _tabela
+    antes, _redes, _publico, _tabela = _redes, REDES_DO_SITE, True, None
     try:
         yield
     finally:
-        _redes, _publico = antes, False
+        _redes, _publico, _tabela = antes, False, None
+
+
+def _tabela_das_mencoes(con):
+    global _tabela
+    if not _publico:
+        return relatorio.carregar(con)
+    if _tabela is None:
+        _tabela = relatorio.carregar(con)
+    return _tabela
 # As contas que publicaram algo sobre a Energisa, com quantas vezes (e quantas negativas).
 SQL_CONTAS_ENERGISA = """
 SELECT c.username, c.nome, c.seguidores, k.tipo, COUNT(*) AS mencoes,
@@ -553,7 +564,7 @@ def _repercussao(con, post_id: str, fato: dict | None = None) -> dict:
     if fato:  # a mesma notícia já diz quantos perfis trataram do fato
         return {"repercutiram": fato["perfis"], "coberturaEstadual": fato["coberturaEstadual"]}
     try:
-        df = relatorio.carregar(con)
+        df = _tabela_das_mencoes(con)
     except Exception:
         return {}
     achada = df[df["post_id"] == post_id]

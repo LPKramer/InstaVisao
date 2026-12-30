@@ -308,3 +308,14 @@ def test_estatico_js_pagina_e_acha_materia_de_id_comprido(con, municipios, tmp_p
     _conferir(con, tmp_path, pedidos, agora, feito)
     nomes =["abc", "Abc", "çã", "x" * 64, "x" * 65, ".x", "conta-a.b", "", materia]
     assert _site(tmp_path, [f"nome:{n}" for n in nomes]) == [estatico.nome_arquivo(n) for n in nomes]
+
+
+def test_a_tabela_das_mencoes_e_calculada_uma_vez_por_site(con, municipios, tmp_path, monkeypatch):
+    """Refeita a cada ficha, a geração passava de uma hora."""
+    _muitas(con, municipios, 12)
+    vezes, carregar = [], painel.relatorio.carregar
+    monkeypatch.setattr(painel.relatorio, "carregar", lambda c: vezes.append(1) or carregar(c))
+    assert estatico.exportar(con, tmp_path / "site")["mencoes"] == 13
+    assert len(vezes) == 1
+    painel.responder(con, "post/p0", {}, painel._agora())
+    assert painel._tabela is None  # fora da geração, o painel ao vivo não guarda nada
