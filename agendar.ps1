@@ -45,6 +45,11 @@ function Mostrar-Estado {
 
 if ($Estado) { Mostrar-Estado; exit }
 if (-not (Test-Path $python)) { throw 'Falta instalar neste computador: rode antes o instalar.ps1.' }
+if (-not $Ligar -and -not $Desligar) {
+    # Sem conta logada, a volta não coleta nada e publicaria o site com os dados velhos.
+    $contas = & $python -c 'from instavisao import vigia; print(len(vigia.contas_novas(set())))'
+    if ($contas -eq '0') { throw 'Nenhuma conta do Instagram logada neste computador. Entre antes: .venv\Scripts\python -m instavisao navegador-login' }
+}
 if ($Desligar) {
     Disable-ScheduledTask -TaskName $nome | Out-Null
     & $python -m instavisao vigiar --parar
