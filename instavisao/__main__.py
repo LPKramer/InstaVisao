@@ -574,6 +574,21 @@ def stories_(limite: int = typer.Option(None, help="Máximo de contas monitorada
     typer.echo("Depois rode: python -m instavisao mencoes")
 
 
+def _um_computador_por_vez() -> None:
+    """Sai com o código 3 se outro computador coletou nas últimas 24 h (onedrive.py). Sem OneDrive, segue."""
+    from . import onedrive
+
+    try:
+        outro = onedrive.outro_coletor(onedrive.pasta())
+    except onedrive.SemOneDrive:
+        return
+    if outro:
+        typer.echo(f"O computador {outro[0]} coletou em {outro[1].astimezone():%d/%m às %H:%M}. Dois computadores "
+                   "dividiriam a base e usariam as mesmas contas. Desligue a agenda de lá (agendar.ps1 -Desligar) e "
+                   "rode aqui com --assumir (no vigiar.ps1, -Assumir).", err=True)
+        raise typer.Exit(3)
+
+
 @app.command()
 def vigiar(horas: float = typer.Option(8, help="Por quanto tempo fica rodando (ex.: 8 = a madrugada toda)."),
            contas_nav: str = OPCAO_CONTAS,
@@ -585,6 +600,8 @@ def vigiar(horas: float = typer.Option(8, help="Por quanto tempo fica rodando (e
                                                             "RADAR_VIGIA_VOLTA_POR_HORA leituras por hora por conta "
                                                             "(60); --horas vira o limite. O agendar.ps1 faz duas por "
                                                             "dia."),
+           assumir: bool = typer.Option(False, "--assumir", help="Coleta neste computador mesmo que outro tenha "
+                                                                "coletado nas últimas 24 h."),
            parar: bool = typer.Option(False, "--parar", help="Pede para a vigilância em andamento parar (cada conta "
                                                             "termina a visita atual).")):
     """Vigilância contínua: visita primeiro as páginas mais atrasadas, por prioridade, com as contas em paralelo.
@@ -603,6 +620,8 @@ def vigiar(horas: float = typer.Option(8, help="Por quanto tempo fica rodando (e
         vigia.pedir_parada("pedido pelo comando vigiar --parar")
         typer.echo("Pedido de parada registrado: cada conta para em até 1 minuto (ou ao fim da visita atual).")
         return
+    if not dry_run and not assumir:
+        _um_computador_por_vez()
     con = db.conectar()
     horas_por_conta = vigia.intervalos(con)
     nomes = _contas_do_navegador(contas_nav)
@@ -1241,6 +1260,46 @@ def descompactar_base(origem: Path = typer.Option(db.ARQUIVO_GZ, help="Arquivo c
         typer.echo(str(erro), err=True)
         raise typer.Exit(1)
     typer.echo(f"Base refeita em {config.DB_PATH} ({tamanho / 1e6:.0f} MB).")
+
+
+@app.command("exportar-onedrive")
+def exportar_onedrive(assumir: bool = typer.Option(False, "--assumir", help="Troca os arquivos mesmo que os de lá "
+                                                                           "sejam de outro computador e mais novos.")):
+    """Grava no OneDrive da empresa a base leve que o Radar Reputação lê (instavisao.db), a planilha das menções e, uma
+    vez por dia, a base inteira compactada. O vigiar.ps1 faz isso no fim de cada volta."""
+    from . import onedrive
+
+    try:
+        pasta = onedrive.pasta()
+        feito = onedrive.exportar(db.conectar_leitura(), pasta, assumir=assumir, aviso=typer.echo)
+    except (onedrive.SemOneDrive, onedrive.BaseMaisNova) as erro:
+        typer.echo(str(erro), err=True)
+        raise typer.Exit(1)
+    typer.echo(f"{feito['mencoes']} menções em {pasta}" + (", com a cópia da base inteira." if feito["backup"] else "."))
+    if feito["falhas"]:
+        raise typer.Exit(1)
+
+
+@app.command("recuperar-base")
+def recuperar_base():
+    """Num computador novo, refaz data/radar.db a partir da cópia mais nova: a do OneDrive da empresa ou a do
+    repositório. Não apaga uma base que já existe."""
+    from . import onedrive
+
+    copias = [db.ARQUIVO_GZ]
+    try:
+        copias.append(onedrive.pasta() / onedrive.ARQUIVO_BACKUP)
+    except onedrive.SemOneDrive as erro:
+        typer.echo(str(erro))
+    try:
+        usada = onedrive.recuperar(copias, aviso=typer.echo)
+    except FileExistsError as erro:
+        typer.echo(str(erro), err=True)
+        raise typer.Exit(1)
+    if usada is None:
+        typer.echo("Nenhuma cópia da base serviu.", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"Base refeita em {config.DB_PATH}, a partir de {usada}.")
 
 
 def _virgula(valor) -> str:
