@@ -7,16 +7,15 @@
 O Edge da coleta usa um perfil só dele: o Edge de uso pessoal, com as abas da pessoa, não é tocado. O login
 (`navegador-login`, `navegador-abrir`) abre sempre na tela.
 
-Mesmo fora da tela, uma janela nova às vezes toma o teclado: o que a pessoa digita iria para ela. Por isso, enquanto o
-Edge abre, `sem_tomar_o_foco` olha a janela da frente e, se for a da coleta, devolve a vez à que estava antes."""
+Mesmo fora da tela, a janela às vezes toma o teclado, ao abrir e também segundos depois: o que a pessoa digita iria para
+ela. Por isso, enquanto o Edge da coleta está aberto, `GuardaDoFoco` olha a janela da frente e, se for a dele, devolve a
+vez à que estava antes."""
 import sys
 import threading
-import time
-from contextlib import contextmanager
 
 LUGAR = {"fora": "-10000,-10000", "visivel": "80,60"}
+LONGE = -5000  # com o zoom do Windows, -10000 pode ser lido como um número menor
 INTERVALO = 0.02  # segundos entre uma olhada e outra
-SOBRA = 2.0  # segundos a mais, depois de o Edge abrir
 
 
 def lugar(modo: str) -> list[str]:
@@ -50,21 +49,35 @@ class Windows:
         self._u.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
         self._u.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
         self._u.SetForegroundWindow.argtypes = [wintypes.HWND]
+        for nome in ("IsWindowVisible", "IsIconic", "GetWindowTextLengthW"):
+            getattr(self._u, nome).argtypes = [wintypes.HWND]
+        self._u.GetWindow.argtypes, self._u.GetWindow.restype = [wintypes.HWND, wintypes.UINT], wintypes.HWND
+        self._u.GetShellWindow.restype = wintypes.HWND
 
     def na_frente(self):
         return self._u.GetForegroundWindow()
 
     def escondida(self, janela) -> bool:
-        """Uma janela do Edge toda fora dos monitores."""
+        """A janela da coleta: do Edge e longe da tela, para cima e para a esquerda. Uma janela minimizada também fica
+        longe (-32000), mas é da pessoa."""
         nome = self._ctypes.create_unicode_buffer(64)
         self._u.GetClassNameW(janela, nome, 64)
-        if not nome.value.startswith("Chrome_WidgetWin"):
+        if not nome.value.startswith("Chrome_WidgetWin") or self._u.IsIconic(janela):
             return False
         r = self._tipos.RECT()
-        if not self._u.GetWindowRect(janela, self._ctypes.byref(r)):
-            return False
-        x, y, largura, altura = (self._u.GetSystemMetrics(i) for i in (76, 77, 78, 79))  # a soma dos monitores
-        return r.right <= x or r.left >= x + largura or r.bottom <= y or r.top >= y + altura
+        return bool(self._u.GetWindowRect(janela, self._ctypes.byref(r))) and max(r.left, r.top) < LONGE
+
+    def serve(self, janela) -> bool:
+        """Uma janela que a pessoa vê: aberta, não minimizada e com título."""
+        return bool(self._u.IsWindowVisible(janela) and not self._u.IsIconic(janela)
+                    and self._u.GetWindowTextLengthW(janela) and not self.escondida(janela))
+
+    def proxima(self, janela):
+        """A primeira que serve atrás desta; sem nenhuma, a área de trabalho."""
+        while janela := self._u.GetWindow(janela, 2):  # GW_HWNDNEXT
+            if self.serve(janela):
+                return janela
+        return self._u.GetShellWindow()
 
     def trazer(self, janela, no_lugar_de) -> None:
         """O Windows só deixa trocar a janela da frente quem divide a entrada com ela: a ligação dura só a troca."""
@@ -77,39 +90,36 @@ class Windows:
 
 
 def passo(tela, anterior):
-    """Uma olhada: devolve a vez à janela `anterior` se a da coleta a tomou. Devolve a que vale como anterior agora."""
+    """Uma olhada: se a janela da coleta tomou a vez, devolve à `anterior` ou, se a pessoa a fechou ou minimizou, à
+    próxima. Devolve a que vale como anterior agora."""
     atual = tela.na_frente()
     if not atual or atual == anterior:
         return anterior
-    if tela.escondida(atual):
-        if anterior:
-            tela.trazer(anterior, atual)
-        return anterior
-    return atual
+    if not tela.escondida(atual):
+        return atual
+    if not anterior or not tela.serve(anterior):
+        anterior = tela.proxima(atual)
+    if anterior:
+        tela.trazer(anterior, atual)
+    return anterior
 
 
-@contextmanager
-def sem_tomar_o_foco(modo: str):
-    """Em volta da abertura do Edge. Só age no modo `fora`; uma falha aqui nunca para a coleta."""
-    tela = Windows() if modo == "fora" and sys.platform == "win32" else None
-    if tela is None:
-        yield
-        return
-    aberto = threading.Event()
+class GuardaDoFoco:
+    """Do momento antes de o Edge abrir até ele fechar. Só age no modo `fora`; uma falha aqui nunca para a coleta."""
 
-    def olhar():
-        anterior, fim = None, None
-        try:
-            while fim is None or time.monotonic() < fim:
-                anterior = passo(tela, anterior)
-                if fim is None and aberto.is_set():
-                    fim = time.monotonic() + SOBRA
-                time.sleep(INTERVALO)
-        except OSError:
-            pass
+    def __init__(self, modo: str):
+        self._fim = threading.Event()
+        self._tela = Windows() if modo == "fora" and sys.platform == "win32" else None
+        if self._tela is not None:
+            threading.Thread(target=self._olhar, daemon=True, name="foco").start()
 
-    threading.Thread(target=olhar, daemon=True, name="foco").start()
-    try:
-        yield
-    finally:
-        aberto.set()
+    def _olhar(self) -> None:
+        anterior = None
+        while not self._fim.wait(INTERVALO):
+            try:
+                anterior = passo(self._tela, anterior)
+            except OSError:
+                pass
+
+    def parar(self) -> None:
+        self._fim.set()

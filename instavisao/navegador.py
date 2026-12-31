@@ -715,11 +715,15 @@ class PaginaInstagram:
 
         self.pasta.mkdir(parents=True, exist_ok=True)
         self._playwright = sync_playwright().start()
-        with janelas.sem_tomar_o_foco(self.janela):
+        self._guarda = janelas.GuardaDoFoco(self.janela)
+        try:
             self.contexto = janelas.abrir_edge(self._playwright, self.pasta, self.janela)
             self.pagina = self.contexto.pages[0] if self.contexto.pages else self.contexto.new_page()
             self.pagina.on("response", self._registrar)
             self.pagina.goto(BASE + "/", wait_until="domcontentloaded")
+        except BaseException:
+            self._guarda.parar()
+            raise
         return self
 
     def __exit__(self, *_):
@@ -728,6 +732,7 @@ class PaginaInstagram:
         except Exception:  # a janela já foi fechada
             pass
         finally:
+            self._guarda.parar()
             self._playwright.stop()
 
     def logado(self) -> bool:
