@@ -52,8 +52,15 @@ if ($Volta) {
     & (Join-Path $PSScriptRoot '.venv\Scripts\python.exe') -m instavisao exportar-onedrive 2>&1 | ForEach-Object { Registrar "$_" }
 }
 
-# O site sai com o que a volta recolheu. O publicar-site.ps1 só faz o push se o site sair inteiro.
+# O site sai com o que a volta recolheu. O publicar-site.ps1 só faz o push se o site sair inteiro. Se ele falhar ou for
+# interrompido (em 31/12/2026 o processo sumiu no meio, sem mensagem), tenta mais uma vez e deixa o resultado no log.
 if ($Volta -and -not $SemSite) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'publicar-site.ps1') 2>&1 |
-        ForEach-Object { Registrar "$_" }
+    foreach ($tentativa in 1, 2) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'publicar-site.ps1') 2>&1 |
+            ForEach-Object { Registrar "$_" }
+        $codigo = $LASTEXITCODE
+        if ($codigo -eq 0) { break }
+        Registrar "$(Get-Date -Format 'HH:mm') A publicação do site não terminou (código $codigo, tentativa $tentativa de 2)."
+        if ($tentativa -eq 1) { Start-Sleep -Seconds 60 }
+    }
 }
