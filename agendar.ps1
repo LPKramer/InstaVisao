@@ -8,7 +8,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\agendar.ps1 -Ligar                   religa
 # A tarefa roda com você logado no Windows, porque o Edge precisa da área de trabalho. Se o PC estiver desligado ou sem
 # ninguém logado na hora, a volta roda assim que possível; se a anterior ainda estiver rodando, a nova não abre.
-# As duas tarefas rodam com a janela escondida, e o Edge da coleta abre fora da tela (RADAR_NAV_JANELA no .env): o que
+# As duas tarefas rodam sem janela (instavisao/sem_janela.py), e o Edge da coleta abre fora da tela (RADAR_NAV_JANELA no .env): o que
 # está acontecendo fica em data\vigia.log e data\transcricao.log.
 # No fim de cada volta, o vigiar.ps1 exporta a base para o OneDrive e publica o site; o limite da tarefa tem 2 h além do da volta para isso caber.
 # A segunda tarefa, "InstaVisão - radio", roda o transcrever.ps1 todo dia às 05:50 (-Radio muda a hora), até 10 min antes
@@ -24,6 +24,7 @@ Set-Location $PSScriptRoot
 $nome = 'InstaVisão - vigia'
 $nomeRadio = 'InstaVisão - radio'
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+$pythonw = Join-Path $PSScriptRoot '.venv\Scripts\pythonw.exe'
 
 function Mostrar-Estado {
     $tarefa = Get-ScheduledTask -TaskName $nome -ErrorAction SilentlyContinue
@@ -70,9 +71,9 @@ if ($Ligar) {
     exit
 }
 
-# Um caminho com espaço quebra o -File: a pasta de trabalho é a do projeto e o .ps1 vai relativo.
-$acao = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $PSScriptRoot `
-    -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File vigiar.ps1 -Volta -Horas $LimiteHoras"
+# Pelo pythonw, sem janela nenhuma: a escondida do PowerShell fica minimizada na barra de tarefas, e fechá-la mata a volta.
+$acao = New-ScheduledTaskAction -Execute "`"$pythonw`"" -WorkingDirectory $PSScriptRoot `
+    -Argument "-m instavisao.sem_janela vigiar.ps1 -Volta -Horas $LimiteHoras"
 $gatilhos = @($Horarios | ForEach-Object { New-ScheduledTaskTrigger -Daily -At $_ })
 $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -AllowStartIfOnBatteries `
     -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours ($LimiteHoras + 2))
@@ -89,8 +90,8 @@ foreach ($antiga in 'Radar - vigia', 'Radar - radio') {
 }
 if (-not $SemRadio) {
     $ate = ([datetime]::ParseExact($Radio, 'HH:mm', $null)).AddMinutes(-10).ToString('HH:mm')
-    $acaoRadio = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $PSScriptRoot `
-        -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File transcrever.ps1 -Ate $ate"
+    $acaoRadio = New-ScheduledTaskAction -Execute "`"$pythonw`"" -WorkingDirectory $PSScriptRoot `
+        -Argument "-m instavisao.sem_janela transcrever.ps1 -Ate $ate"
     $ajustesRadio = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -WakeToRun `
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 24)
     Register-ScheduledTask -TaskName $nomeRadio -Action $acaoRadio -Trigger (New-ScheduledTaskTrigger -Daily -At $Radio) `
