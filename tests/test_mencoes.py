@@ -71,6 +71,45 @@ def test_analisar_grava_mencao_tema_e_municipio(con, municipios):
     assert mc.candidatos(con) == []  # já analisado
 
 
+def test_choque_em_casa_e_fato_de_outro_estado_nao_entram_no_site():
+    # A IA ainda diz que é sobre energia e negativo; quem tira é a relação com a Energisa.
+    for relacao in ("domestico", "fora_do_tocantins"):
+        lido = mc.validar(analise(relacao=relacao, tema="acidente_seguranca", setor="seguranca"))
+        assert (lido["sobre_energia"], lido["sentimento"]) == (False, "neutro"), relacao
+
+
+def test_fato_de_outro_responsavel_entra_como_neutro():
+    # Carro no poste, furto de fios, choque em escola, imposto: fica no site, sem contar contra nem a favor.
+    for tom in ("negativo", "positivo"):
+        lido = mc.validar(analise(relacao="outro_responsavel", tema="acidente_seguranca", setor="seguranca",
+                                  sentimento=tom))
+        assert (lido["sobre_energia"], lido["sentimento"], lido["setor"]) == (True, "neutro", "seguranca")
+
+
+def test_fato_da_energisa_guarda_o_sentimento():
+    for extra in ({"relacao": "energisa"}, {"relacao": "inventada"}, {}):  # sem a relação, vale o resto da resposta
+        lido = mc.validar(analise(setor="manutencao", **extra))
+        assert (lido["sobre_energia"], lido["sentimento"], lido["setor"]) == (True, "negativo", "manutencao"), extra
+
+
+def test_energia_por_acaso_continua_de_fora():
+    assert mc.validar(analise(sobre_energia=False, relacao="energisa"))["sobre_energia"] is False
+
+
+def test_instrucoes_pedem_a_relacao_com_a_energisa():
+    for relacao in mc.RELACOES:
+        assert f"- {relacao}: " in mc.INSTRUCOES
+    assert '"relacao": "energisa"' in mc.INSTRUCOES
+
+
+def test_choque_em_casa_sai_das_mencoes(con, municipios):
+    conta(con, municipios, "formosoalerta", [post(1, legenda="Mulher leva choque elétrico no banho", codigo="C1")])
+    cliente, _ = deepseek_falso(lambda _: resposta_deepseek(analise(relacao="domestico")))
+    assert mc.analisar(con, cliente, mc.candidatos(con), aviso=lambda _: None) == (1, 0)
+    assert tuple(con.execute("SELECT sobre_energia, sentimento FROM mencoes").fetchone()) == (0, "neutro")
+    assert mc.candidatos(con) == []  # analisado: não volta à fila
+
+
 def test_reacoes_leem_comentarios_e_nao_repetem_coleta(con, municipios):
     conta(con, municipios, "gurupinoticias", [
         post(1, comentarios=40, legenda="Queda de energia no centro", codigo="R1"),
