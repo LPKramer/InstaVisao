@@ -259,7 +259,7 @@ def test_servidor_entrega_api_capas_e_nao_sai_das_pastas(tmp_path):
         assert pedir("/api/post/s1")[0] == 404
         codigo, _, corpo = pedir("/api/post/" + urllib.parse.quote(materia, safe=""))  # como o app.js pede (enc)
         assert codigo == 200 and json.loads(corpo)["id"] == materia
-        assert pedir("/marca/energisa.svg")[1] == "image/svg+xml"
+        assert pedir("/icone.png")[1] == "image/png" and pedir("/marca/energisa.svg")[0] == 404
         mapa = json.loads(pedir("/api/mapa?camada=mencoes")[2])
         assert {p["id"] for p in mapa["pontos"]} == {"id-G1", "s2"} and mapa["municipios"][0]["nome"] == "Gurupi"
         assert json.loads(pedir("/api/mapa?camada=x&dias=nan")[2])["camada"] == "mencoes"

@@ -27,7 +27,8 @@ from . import capas, config, painel
 SIMPLES = re.compile(r"[0-9a-z_-][0-9a-z_.-]{0,63}")  # id que já serve de nome de arquivo
 DIAS = (7, 30, 90, None)  # os períodos dos filtros da página (DIAS_MENCOES no app.js); None é "Tudo"
 SENTIMENTOS = ("negativo", "neutro", "positivo")
-PASTAS = ("api", "capa", "foto", "midia", "clipe")  # o que a geração anterior deixou e a nova refaz
+# O que a geração anterior deixou e a nova refaz; a marca/ (a logomarca) saiu do site e não volta.
+PASTAS = ("api", "capa", "foto", "midia", "clipe", "marca")
 
 
 def fnv1a(texto: str) -> int:

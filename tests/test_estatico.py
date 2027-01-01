@@ -146,7 +146,10 @@ def test_site_tem_a_pagina_os_dados_e_as_imagens_baixadas(con, municipios, tmp_p
     assert story["midia"] == {"tipo": "video", "url": "midia/s2.mp4"} and painel.post(con, "s2")["midia"]["url"] == "/midia/s2"
     html = (site / "index.html").read_text(encoding="utf-8")
     assert html.index('src="estatico.js"') < html.index('src="app.js"') and (site / ".nojekyll").exists()
-    assert (site / "fontes" / "OFL.txt").exists() and (site / "marca" / "energisa.svg").exists()
+    assert (site / "fontes" / "OFL.txt").exists() and (site / "icone.png").exists()
+    # A logomarca da Energisa não vai para o site público: só as cores.
+    assert not (site / "marca").exists() and "#f37021" in (site / "estilo.css").read_text(encoding="utf-8")
+    assert all("marca/" not in (site / a).read_text(encoding="utf-8") for a in ("index.html", "estilo.css", "app.js"))
     # A capa baixada vai como está; a do story sai da imagem do OCR, reduzida, direto no site (data/capas fica igual).
     assert resumo["com_capa"] == {"id-G1", "s2"} and resumo["com_foto"] == {"gurupinoticias", "dabase"}
     capa_g1 = site / "capa" / f"{estatico.nome_arquivo('id-G1')}.jpg"  # tem maiúscula: o nome é o hash
@@ -319,3 +322,12 @@ def test_a_tabela_das_mencoes_e_calculada_uma_vez_por_site(con, municipios, tmp_
     assert len(vezes) == 1
     painel.responder(con, "post/p0", {}, painel._agora())
     assert painel._tabela is None  # fora da geração, o painel ao vivo não guarda nada
+
+
+def test_gerar_de_novo_tira_a_logomarca_de_um_site_antigo(tmp_path):
+    """Um site gerado antes ainda tem a pasta marca/: sem apagá-la, a próxima publicação a mandaria de volta."""
+    (tmp_path / "marca").mkdir()
+    (tmp_path / "marca" / "energisa.svg").write_text("<svg/>", encoding="utf-8")
+    (tmp_path / ".nojekyll").write_bytes(b"")
+    estatico._preparar(tmp_path)
+    assert not (tmp_path / "marca").exists() and (tmp_path / ".nojekyll").exists()

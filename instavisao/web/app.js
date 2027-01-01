@@ -274,7 +274,7 @@ function heroHTML(lista) {
   const paginas = lista.length > 1
     ? `<div class="hero-paginas" role="group" aria-label="Destaques">${lista.map((_, i) => `<button type="button" data-destaque="${i}" aria-label="Destaque ${i + 1} de ${lista.length}" aria-current="${i === 0}"></button>`).join('')}</div>`
     : ''
-  return `<section class="hero" aria-label="Destaque"><div class="hero-fundo" aria-hidden="true"></div><div class="hero-marca" aria-hidden="true"></div><div class="hero-palco"></div>${paginas}</section>`
+  return `<section class="hero" aria-label="Destaque"><div class="hero-fundo" aria-hidden="true"></div><div class="hero-palco"></div>${paginas}</section>`
 }
 
 function iniciarHero(lista) {

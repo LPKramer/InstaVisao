@@ -21,3 +21,10 @@ agent-skills/
 
 # Documentos da Energisa trazidos para estudo (o repositório é público)
 /Energisa_*.pdf
+
+# Só no PC: o repositório é público
+/README.md
+/DemoDay/
+/Assets/Energisalogo.png
+/Assets/marca/
+/data/export/cena.xlsx
