@@ -1,6 +1,6 @@
 /* InstaVisão: painel escuro no estilo dos serviços de streaming, com a identidade da Energisa.
    Design system: ui-ux-pro-max (Video Streaming/OTT -> fundo escuro + hero dominante; Barlow Condensed + Barlow).
-   Cores da planilha Assets/Cores Energisa: o azul e o laranja do logo são a marca, o Azul BI é a base do fundo.
+   Cores da planilha Assets/Cores Energisa: o azul e o laranja dão o tom, o Azul BI é a base do fundo.
    Cor carrega informação: azul = navegação e foco; laranja = ao vivo, novidades e ranking; vermelho, cinza e verde =
    sentimento da menção, sempre com a palavra. */
 
@@ -53,7 +53,6 @@
   --lento: 400ms;
   --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
   --sombra: 0 22px 50px rgb(0 0 0 / 0.55);
-  --simbolo: url("marca/simbolo.svg");
   --ruido: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
 }
 
@@ -100,11 +99,8 @@ h1, h2, h3, p { margin: 0; }
 }
 .topo.solido { background-color: var(--fundo); box-shadow: 0 1px 0 rgb(255 255 255 / 0.06); }
 .marca { display: flex; align-items: center; gap: 12px; flex: none; padding: 6px 0; text-decoration: none; }
-.marca img { height: 32px; width: auto; }
 .marca span {
-  padding-left: 12px;
-  border-left: 1px solid rgb(255 255 255 / 0.28);
-  font: 700 15px/1 var(--fonte-titulo);
+  font: 700 20px/32px var(--fonte-titulo);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--texto);
@@ -179,19 +175,6 @@ h1, h2, h3, p { margin: 0; }
 .hero-fundo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(42px) saturate(1.2) brightness(0.55); transform: scale(1.25); }
 .hero-fundo::after { content: ""; position: absolute; inset: 0; background-image: var(--ruido); opacity: 0.08; mix-blend-mode: overlay; }
 .hero-brilho { position: absolute; inset: 0; background: radial-gradient(70% 90% at 78% 40%, color-mix(in oklab, var(--cor, var(--brilho-neutro)) 30%, transparent), transparent 70%), linear-gradient(160deg, var(--energisa-bi) 0%, var(--fundo) 70%); }
-/* A chama do logo, grande e cortada pela borda, atrás da capa. */
-.hero-marca {
-  position: absolute;
-  z-index: -2;
-  right: clamp(-140px, -6vw, -40px);
-  bottom: -16%;
-  height: 132%;
-  aspect-ratio: 240 / 330;
-  background: var(--simbolo) center / contain no-repeat;
-  opacity: 0.22;
-  pointer-events: none;
-}
-.hero[data-capa] .hero-marca { opacity: 0.16; }
 .hero::before {
   content: "";
   position: absolute;
@@ -391,7 +374,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .card[data-formato="mencao"] .card-selo { font-size: max(11px, 2.9cqw); }
 
-/* Cartaz: o cartão de quem não tem capa. O texto do post vira manchete, sobre o fundo da marca. */
+/* Cartaz: o cartão de quem não tem capa. O texto do post vira manchete, sobre o fundo azul. */
 .cartaz {
   position: absolute;
   inset: 0;
@@ -402,17 +385,6 @@ h1, h2, h3, p { margin: 0; }
   background:
     radial-gradient(120% 80% at 0% 0%, color-mix(in oklab, var(--brilho, var(--brilho-neutro)) 50%, transparent) 0%, transparent 64%),
     linear-gradient(165deg, #1b3349 0%, #0e1b28 100%);
-}
-.cartaz::before {
-  content: "";
-  position: absolute;
-  right: -14%;
-  bottom: -10%;
-  width: 52%;
-  aspect-ratio: 240 / 330;
-  background: var(--simbolo) center / contain no-repeat;
-  opacity: 0.13;
-  pointer-events: none;
 }
 .cartaz::after { content: ""; position: absolute; inset: 0; background-image: var(--ruido); opacity: 0.08; mix-blend-mode: overlay; pointer-events: none; }
 .cartaz-texto {
@@ -438,7 +410,7 @@ h1, h2, h3, p { margin: 0; }
 .cartaz-iniciais::before { display: none; }
 .cartaz-iniciais span { position: relative; font: 800 34cqw/1 var(--fonte-titulo); color: rgb(255 255 255 / 0.9); letter-spacing: 0.02em; margin-top: -14%; }
 
-/* Top 10: numeral vazado em laranja (o degradê do logo), da altura do cartão, metido por baixo da borda dele. */
+/* Top 10: numeral vazado em laranja (o degradê da paleta), da altura do cartão, metido por baixo da borda dele. */
 .top10-item { display: grid; grid-template-columns: 40% 60%; align-items: end; }
 .top10-numero { grid-area: 1 / 1; width: 100%; height: auto; overflow: visible; user-select: none; }
 .top10-numero text { font-family: var(--fonte-titulo); font-weight: 800; fill: var(--fundo); stroke: url(#degrade-top10); stroke-width: 5; paint-order: stroke; stroke-linejoin: round; transition: stroke-width var(--medio); }
@@ -807,12 +779,8 @@ g.ponto:hover circle, g.ponto.ativo circle { stroke: var(--quente); stroke-width
   .campo-busca:focus { width: 200px; }
   .ao-vivo { letter-spacing: 0.06em; }
 }
-@media (max-width: 1140px) and (min-width: 861px) {
-  .marca span { display: none; }
-}
 @media (max-width: 860px) {
   .topo { flex-wrap: wrap; height: auto; padding-top: 12px; padding-bottom: 4px; row-gap: 2px; background-color: rgb(var(--fundo-rgb) / 0.5); }
-  .marca img { height: 28px; }
   .menu { order: 3; width: calc(100% + 2 * var(--margem)); margin: 0 calc(var(--margem) * -1); padding: 0 var(--margem); gap: 20px; }
   .menu a { padding: 10px 0 12px; }
   .menu a::after { bottom: 4px; }
@@ -822,7 +790,6 @@ g.ponto:hover circle, g.ponto.ativo circle { stroke: var(--quente); stroke-width
   .hero-slide { grid-template-columns: 1fr; }
   .hero-capa { order: -1; width: min(62vw, 280px); justify-self: center; transform: none; }
   .hero::before { background: linear-gradient(0deg, var(--fundo) 0%, rgb(var(--fundo-rgb) / 0.82) 40%, rgb(var(--fundo-rgb) / 0.35) 100%); }
-  .hero-marca { right: -18vw; bottom: auto; top: 6%; height: 74%; }
   .hero-paginas { bottom: 34px; right: 50%; transform: translateX(50%); }
   .hero + .linhas { margin-top: -20px; }
   .colunas { grid-template-columns: 1fr; }
@@ -836,7 +803,6 @@ g.ponto:hover circle, g.ponto.ativo circle { stroke: var(--quente); stroke-width
   .modal-midia { aspect-ratio: 4 / 5; min-height: 0; }
 }
 @media (max-width: 520px) {
-  .marca span { display: none; }
   .hero-titulo { font-size: clamp(2.3rem, 11vw, 3.2rem); }
   .botao { min-height: 44px; padding: 0 18px; font-size: 16px; }
   .hero-acoes .botao { flex: 1; }
